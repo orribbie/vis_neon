@@ -1,0 +1,40 @@
+CC      ?= gcc
+CFLAGS  ?= -O3 -march=native -shared -fPIC -Wall -Wextra
+PYTHON  ?= python3
+
+ASTAR_SRC := source/gridnav/astar_c.c
+ASTAR_SO  := source/gridnav/libastar_c.so
+
+.PHONY: all build clean check bench-approaches bench-crn bench-rgb help
+
+all: build
+
+build: $(ASTAR_SO)
+
+$(ASTAR_SO): $(ASTAR_SRC)
+	$(CC) $(CFLAGS) -o $@ $< -lm
+	@echo "Built $@"
+
+clean:
+	rm -f $(ASTAR_SO)
+
+check: build
+	$(PYTHON) -c "import sys; sys.path.insert(0, 'source'); import gridnav.agent as A, gridnav.planner as P; print('Profiles:', list(A.PROFILES)); print('C99 library loaded:', P._ASTAR_LIB is not None)"
+
+bench-approaches: build
+	$(PYTHON) source/gridnav/benchmark_approaches.py
+
+bench-crn: build
+	$(PYTHON) source/gridnav/benchmark_neon.py
+
+bench-rgb: build
+	$(PYTHON) source/gridnav/rgb_gauntlet.py
+
+help:
+	@echo "Targets:"
+	@echo "  make                 Compile source/gridnav/astar_c.c -> source/gridnav/libastar_c.so"
+	@echo "  make check           Verify Python imports and C99 library loading"
+	@echo "  make clean           Remove compiled shared library"
+	@echo "  make bench-approaches Run 3-paradigm distinct-approach benchmark (VLAD vs VisualMap vs gridnav)"
+	@echo "  make bench-crn       Run 48-episode Paired CRN stress benchmark"
+	@echo "  make bench-rgb       Run 4-maze unseen RGB gauntlet benchmark"

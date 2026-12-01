@@ -1,0 +1,69 @@
+{
+  "vlad_baseline": {
+    "status": "budget_exhausted",
+    "points": 0.0,
+    "spl": 0.0,
+    "ticks": 1500,
+    "ref_ticks": 886,
+    "dist_cm": 606.44,
+    "head_deg": 61.6,
+    "think_s": 28.4,
+    "mean_ms": 18.94,
+    "p95_ms": 28.32,
+    "max_ms": 86.3,
+    "build_s": 1.96
+  },
+  "visual_map_topological": {
+    "status": "budget_exhausted",
+    "points": 0.0,
+    "spl": 0.0,
+    "ticks": 1500,
+    "ref_ticks": 886,
+    "dist_cm": 608.28,
+    "head_deg": 7.08,
+    "think_s": 42.33,
+    "mean_ms": 141.09,
+    "p95_ms": 254.18,
+    "max_ms": 281.1,
+    "build_s": 126.2
+  },
+  "gridnav_neon": {
+    "status": "checkin",
+    "points": 10.0,
+    "spl": 1.0,
+    "ticks": 605,
+    "ref_ticks": 886,
+    "dist_cm": 1.67,
+    "head_deg": 0.87,
+    "think_s": 4.87,
+    "mean_ms": 8.05,
+    "p95_ms": 51.66,
+    "max_ms": 78.4,
+    "build_s": 66.41,
+    "plan_ticks": 560
+  },
+  "gridnav_neon_v4": {
+    "status": "checkin",
+    "points": 10.0,
+    "spl": 1.0,
+    "ticks": 545,
+    "ref_ticks": 886,
+    "dist_cm": 1.06,
+    "head_deg": 0.36,
+    "think_s": 1.83,
+    "mean_ms": 3.36,
+    "p95_ms": 6.33,
+    "max_ms": 54.0,
+    "build_s": 9.42,
+    "plan_ticks": 537
+  },
+  "goal_51x51_comparison": {
+    "vlad_top1_frame": "traj_1/415.jpg",
+    "vlad_top1_sim": 0.229,
+    "vlad_err_m": 0.093,
+    "vlad_time_s": 223.11,
+    "depth_only_err_cm": 0.4,
+    "vis_geo_v4_err_cm": 0.04,
+    "vis_geo_v4_inliers": 77
+  }
+}

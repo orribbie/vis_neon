@@ -1,0 +1,39 @@
+# Secrets & local environment
+.env
+.env.*
+*.pem
+*.key
+secrets/
+
+# Challenge data, local caches, traces, and recordings
+data/
+cache/
+runs/
+*.npz
+*.pkl
+*.npy
+*.mp4
+*.avi
+
+# Compiled binaries (build locally with `make`)
+*.so
+*.dylib
+*.dll
+*.o
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+.venv/
+venv/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.log

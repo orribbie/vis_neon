@@ -1,0 +1,2149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>vis_neon Explorer — v1 to v4 Evolution, Live 4-Maze Replay &amp; Interactive Labs</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    canvas { display: block; }
+    .tab-btn[aria-selected="true"],
+    .grid-pill[aria-pressed="true"],
+    .ver-pill[aria-pressed="true"],
+    .metric-pill[aria-pressed="true"],
+    .filter-pill[aria-pressed="true"],
+    .algo-cat[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .stage-btn[aria-selected="true"],
+    .ver-card[aria-selected="true"],
+    .algo-card[aria-selected="true"] {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 13%, var(--card));
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Top Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+      <div class="space-y-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">vis_neon • v1 → v4</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] text-[var(--success)]">16 / 16 Live Runs — 10.0 / 10</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-mono border border-[var(--border)] text-[var(--muted-foreground)]">v4: 17.8s Total Think • 48/48 CRN • 0 CHECKIN-noplan</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Visual Navigation Explorer — All Versions (v1 → v4)</h1>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+          Interactive telemetry replay across all 4 mazes (21×21 to 51×51) and all 4 profiles (<code class="font-mono">neon</code>, <code class="font-mono">neon_v2</code>, <code class="font-mono">neon_v3</code>, <code class="font-mono">neon_v4</code>), algorithmic deep dives, 6 interactive labs, and Paired CRN + RGB unseen-maze gauntlets.
+        </p>
+      </div>
+      <nav class="flex flex-wrap gap-2" role="tablist">
+        <button id="tab-grids" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer transition" role="tab" aria-selected="true" onclick="switchTab('grids')">1. Live Replay</button>
+        <button id="tab-versions" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer transition" role="tab" aria-selected="false" onclick="switchTab('versions')">2. Version Evolution</button>
+        <button id="tab-algos" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer transition" role="tab" aria-selected="false" onclick="switchTab('algos')">3. Algorithms &amp; Methods</button>
+        <button id="tab-concept" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer transition" role="tab" aria-selected="false" onclick="switchTab('concept')">4. Interactive Labs (6)</button>
+        <button id="tab-bench" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer transition" role="tab" aria-selected="false" onclick="switchTab('bench')">5. Gauntlets &amp; Matrix</button>
+      </nav>
+    </header>
+
+    <!-- ===================== TAB 1: LIVE GRID REPLAY & VERSION SWITCHER ===================== -->
+    <section id="panel-grids" class="space-y-4">
+      <!-- Top Controls: 4 Grid Pills + Version Switcher -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5" id="grid-pills"></div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">Replay Version:</span>
+          <div id="ver-pills" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer text-[var(--muted-foreground)]">
+            <span>Compare ghost path:</span>
+            <select id="sel-ghost" onchange="drawMaze()" class="bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 text-xs font-mono cursor-pointer">
+              <option value="none">None</option>
+              <option value="neon">neon (v1)</option>
+              <option value="neon_v2">neon_v2</option>
+              <option value="neon_v3" selected>neon_v3</option>
+              <option value="neon_v4">neon_v4</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <!-- Main split: Interactive Maze Canvas + Per-Grid/Version Scorecard -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+        <!-- Left: Canvas & Playback Controls -->
+        <div class="xl:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+            <div>
+              <h2 id="canvas-title" class="text-base font-bold"></h2>
+              <p id="canvas-sub" class="text-xs text-[var(--muted-foreground)] font-mono"></p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-play" onclick="togglePlay()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Play</button>
+              <button onclick="resetReplay()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--content)] cursor-pointer">Reset</button>
+              <button id="btn-speed" onclick="cycleSpeed()" class="px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold border border-[var(--border)] bg-[var(--content)] cursor-pointer">1×</button>
+            </div>
+          </div>
+
+          <div class="relative w-full aspect-square max-h-[560px] mx-auto rounded-lg overflow-hidden border border-[var(--card-border)] bg-[var(--content)]">
+            <canvas id="maze-canvas" class="w-full h-full"></canvas>
+          </div>
+
+          <div class="space-y-2 pt-1">
+            <div class="flex items-center gap-3">
+              <span class="text-xs font-mono text-[var(--muted-foreground)] w-16" id="scrub-label">t = 0</span>
+              <input id="tick-slider" type="range" min="0" max="100" value="100" oninput="onScrub(this.value)" class="flex-1 accent-[var(--primary)] cursor-pointer" />
+              <span class="text-xs font-mono text-[var(--muted-foreground)]" id="scrub-max">324 ticks</span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-2.5 py-1.5">
+                <div class="text-[var(--muted-foreground)]">Robot Pose</div>
+                <div id="hud-pose" class="font-mono font-semibold tabular-nums mt-0.5">—</div>
+              </div>
+              <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-2.5 py-1.5">
+                <div class="text-[var(--muted-foreground)]">Dist to Goal</div>
+                <div id="hud-dg" class="font-mono font-semibold tabular-nums mt-0.5">—</div>
+              </div>
+              <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-2.5 py-1.5">
+                <div class="text-[var(--muted-foreground)]">Active Mode</div>
+                <div id="hud-mode" class="font-semibold mt-0.5">—</div>
+              </div>
+              <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-2.5 py-1.5">
+                <div class="text-[var(--muted-foreground)]">Map Coverage</div>
+                <div id="hud-cov" class="font-mono font-semibold tabular-nums mt-0.5">—</div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-[var(--muted-foreground)]">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chk-plan" checked onchange="drawMaze()" class="accent-[var(--primary)]" /> Planned path</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chk-exec" checked onchange="drawMaze()" class="accent-[var(--primary)]" /> Executed path</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chk-rays" checked onchange="drawMaze()" class="accent-[var(--primary)]" /> Live FOV rays</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chk-replans" checked onchange="drawMaze()" class="accent-[var(--primary)]" /> Replan / repair dots</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chk-servo" checked onchange="drawMaze()" class="accent-[var(--primary)]" /> 0.40 m servo ring</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Official Scorecard + Per-Grid v1->v4 Mini Delta + Engineering Story -->
+        <div class="xl:col-span-5 space-y-4">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold">Official Online Result</h3>
+                <span id="meta-prof-badge" class="px-2 py-0.5 rounded text-xs font-mono font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">neon_v4</span>
+              </div>
+              <span id="meta-session" class="text-xs font-mono text-[var(--muted-foreground)]"></span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2.5">
+                <div class="text-xs text-[var(--muted-foreground)]">Score</div>
+                <div class="text-lg font-bold text-[var(--success)] tabular-nums">10.0 / 10</div>
+                <div id="kpi-fin" class="text-xs font-mono text-[var(--muted-foreground)]">CHECKIN</div>
+              </div>
+              <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2.5">
+                <div class="text-xs text-[var(--muted-foreground)]">Arrival Error</div>
+                <div id="kpi-dist" class="text-lg font-bold tabular-nums">—</div>
+                <div id="kpi-head" class="text-xs text-[var(--muted-foreground)] tabular-nums">—</div>
+              </div>
+              <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2.5">
+                <div class="text-xs text-[var(--muted-foreground)]">Efficiency</div>
+                <div class="text-lg font-bold text-[var(--primary)] tabular-nums">SPL 1.000</div>
+                <div id="kpi-ticks" class="text-xs text-[var(--muted-foreground)] tabular-nums">—</div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs pt-1" id="kpi-details"></div>
+
+            <!-- Compact 4-version comparison strip for this exact grid -->
+            <div class="pt-2 border-t border-[var(--card-border)]">
+              <div class="text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">This Grid Across All 4 Versions (click row to replay)</div>
+              <div id="grid-ver-strip" class="space-y-1"></div>
+            </div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
+              <h3 class="text-sm font-bold">Grid &amp; Version Engineering Story</h3>
+              <span id="method-badge" class="px-2 py-0.5 rounded text-xs font-mono border border-[var(--border)] text-[var(--primary)]"></span>
+            </div>
+            <div id="method-body" class="space-y-3 text-xs sm:text-sm leading-relaxed"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 2: VERSION EVOLUTION (v1 -> v2 -> v3 -> v4) ===================== -->
+    <section id="panel-versions" class="hidden space-y-4">
+      <!-- 4 clickable Version Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3" id="ver-cards"></div>
+
+      <!-- Selected Version Deep-Dive Card -->
+      <div id="ver-detail-panel" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3"></div>
+
+      <!-- Evolution Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold">4-Grid Live Compute Collapse (v1 → v4)</h3>
+            <span class="text-xs font-mono text-[var(--success)]">3.3× faster think • 8.6× lower peak</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">Total live think time summed across all 4 grids (bars) and worst single-tick latency peak (overlay).</p>
+          <div class="w-full h-[270px]"><canvas id="chart-evo-totals" class="w-full h-full"></canvas></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold">Per-Grid Version Comparison</h3>
+            <div id="evo-metric-pills" class="flex flex-wrap gap-1"></div>
+          </div>
+          <p id="evo-metric-sub" class="text-xs text-[var(--muted-foreground)]"></p>
+          <div class="w-full h-[270px]"><canvas id="chart-evo-pergrid" class="w-full h-full"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Subsystems Speedup & VO / PGO Benchmarks -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
+            <h3 class="text-sm font-bold">Per-Tick Perception &amp; Planner Acceleration</h3>
+            <span class="text-xs font-mono text-[var(--primary)]">11.38 → 1.60 ms/tick</span>
+          </div>
+          <div class="w-full h-[220px]"><canvas id="chart-speedups" class="w-full h-full"></canvas></div>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            <strong>Bit-exact verified</strong> over 100 real 51×51 frames: <code class="font-mono">max_depth_diff = 0.00e+00</code>, <code class="font-mono">max_eigvec_err = 3.33e-16</code>. C99 <code class="font-mono">libastar_c.so</code> compiles with <code class="font-mono">-O3 -march=native</code> and zero warnings.
+          </p>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 overflow-x-auto">
+          <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
+            <h3 class="text-sm font-bold">Visual Odometry &amp; Pose-Graph SLAM Upgrades</h3>
+            <span class="text-xs font-mono text-[var(--success)]">vo_v2.py + pgo.py</span>
+          </div>
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-1.5 pr-2">VO Method (75 5-tick pairs)</th>
+                <th class="py-1.5 pr-2">Coverage</th>
+                <th class="py-1.5 pr-2">Outliers</th>
+                <th class="py-1.5 pr-2">Med Err</th>
+                <th class="py-1.5">Latency</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--card-border)] font-mono">
+              <tr><td class="py-1.5 pr-2 font-sans">Legacy ORB (<code class="font-mono">vo.py</code>)</td><td class="py-1.5 pr-2">94.7%</td><td class="py-1.5 pr-2 text-[var(--error)]">8.5%</td><td class="py-1.5 pr-2">0.78 cm</td><td class="py-1.5">14.4 ms</td></tr>
+              <tr><td class="py-1.5 pr-2 font-sans">RootSIFT (<code class="font-mono">wall_loc</code>)</td><td class="py-1.5 pr-2">73.3%</td><td class="py-1.5 pr-2 text-[var(--success)]">0.0%</td><td class="py-1.5 pr-2">0.50 cm</td><td class="py-1.5">28.4 ms</td></tr>
+              <tr><td class="py-1.5 pr-2 font-sans font-semibold text-[var(--primary)]">DVO-SE2 (<code class="font-mono">vo_v2.py</code>)</td><td class="py-1.5 pr-2 text-[var(--success)] font-bold">100.0%</td><td class="py-1.5 pr-2 text-[var(--success)] font-bold">0.0%</td><td class="py-1.5 pr-2">0.56 cm</td><td class="py-1.5 font-bold">5.8 ms</td></tr>
+              <tr><td class="py-1.5 pr-2 font-sans font-semibold text-[var(--success)]">ORB + DVO-SE2 Hybrid</td><td class="py-1.5 pr-2 text-[var(--success)] font-bold">100.0%</td><td class="py-1.5 pr-2 text-[var(--success)] font-bold">0.0%</td><td class="py-1.5 pr-2 font-bold">0.49 cm</td><td class="py-1.5">~12 ms</td></tr>
+            </tbody>
+          </table>
+          <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-xs space-y-1">
+            <div class="font-semibold text-[var(--foreground)]">GNC-DCS Sparse SE(2) Pose-Graph Optimizer (<code class="font-mono">pgo.py</code>)</div>
+            <p class="text-[var(--muted-foreground)] m-0">
+              Vectorized COO sparse Graduated Non-Convexity Dynamic Covariance Scaling solves a 300-pose slipped loop (<code class="font-mono">0.35 m + 0.18 rad</code> slip + 1 bogus outlier loop closure) in <strong>29.2 ms</strong>, slashing mean trajectory error from <strong>78.1 cm → 11.2 cm</strong> while annealing loop-closure weights to <code class="font-mono">[1.0, 1.0, 0.0]</code>.
+            </p>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-xs space-y-1">
+            <div class="font-semibold text-[var(--foreground)]">Dormant Global Kidnapped-Robot Recovery (<code class="font-mono">agent.py</code>)</div>
+            <p class="text-[var(--muted-foreground)] m-0">
+              Zero overhead when healthy; activates on <code class="font-mono">≥3</code> consecutive rejected ticks via 360° lattice + range-profile + raycast verification: recovers <code class="font-mono">+57 cm / +125°</code> to <strong>0.24 cm / 0.15° (177 ms)</strong> and <code class="font-mono">180°</code> spin to <strong>0.01 cm / 0.18° (154 ms)</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 3: ALGORITHMS & METHODS DEEP DIVE ===================== -->
+    <section id="panel-algos" class="hidden space-y-4">
+      <!-- Interactive End-to-End Architecture Flow Map -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold">End-to-End Offline &amp; Online Algorithmic Pipeline (Click Any Block to Inspect)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Every subsystem is RGB-only with zero ground truth. Click a block in the diagram or select an algorithm card below for math, pseudocode, edge cases, and measured performance.</p>
+          </div>
+          <div id="algo-cat-pills" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div class="w-full h-[215px] rounded-lg overflow-hidden border border-[var(--card-border)] bg-[var(--content)]">
+          <canvas id="algo-flow-canvas" class="w-full h-full cursor-pointer"></canvas>
+        </div>
+      </div>
+
+      <!-- Master-Detail Algorithm Encyclopedia -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div id="algo-list" class="lg:col-span-4 space-y-2"></div>
+        <div id="algo-detail" class="lg:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 4: CORE CONCEPT & UPGRADE LABS (6 LABS) ===================== -->
+    <section id="panel-concept" class="hidden space-y-4">
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2" id="stage-buttons"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+            <h2 id="stage-title" class="text-base font-bold"></h2>
+            <span id="stage-file" class="text-xs font-mono text-[var(--link)]"></span>
+          </div>
+          <div id="stage-desc" class="space-y-3 text-xs sm:text-sm leading-relaxed"></div>
+        </div>
+
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+            <div>
+              <h3 id="lab-title" class="text-sm font-bold"></h3>
+              <p id="lab-sub" class="text-xs text-[var(--muted-foreground)]"></p>
+            </div>
+          </div>
+          <div id="lab-controls" class="flex flex-wrap items-center gap-4 text-xs bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-3.5 py-2.5"></div>
+          <div class="w-full h-[340px] rounded-lg overflow-hidden border border-[var(--card-border)] bg-[var(--content)]">
+            <canvas id="lab-canvas" class="w-full h-full"></canvas>
+          </div>
+          <div id="lab-readout" class="text-xs font-mono text-[var(--muted-foreground)] bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-3 py-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 4: OFFLINE GAUNTLETS & 16-RUN MATRIX ===================== -->
+    <section id="panel-bench" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold">48-Episode Paired CRN Stress Suite (T0–T2, All 4 Grids)</h3>
+            <span class="text-xs text-[var(--success)] font-mono">v4: 48/48 (100%) • 0 coll</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">Identical seeded motion/sensor perturbations across 4 grids × 3 stress tiers: <code class="font-mono">neon_v4</code> cuts <strong>-40.7 mean ticks</strong> and fixes <code class="font-mono">neon_v3</code>'s 31×31 miss.</p>
+          <div class="w-full h-[250px]"><canvas id="chart-crn" class="w-full h-full"></canvas></div>
+          <div class="grid grid-cols-4 gap-2 text-xs text-center pt-1 font-mono">
+            <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2"><div class="text-[var(--muted-foreground)]">10/10 Rate</div><div class="font-bold text-[var(--success)]">97.9% → 100%</div></div>
+            <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2"><div class="text-[var(--muted-foreground)]">Mean Ticks</div><div class="font-bold text-[var(--primary)]">536 → 496</div></div>
+            <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2"><div class="text-[var(--muted-foreground)]">Med Head</div><div class="font-bold">0.78° → 0.57°</div></div>
+            <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2"><div class="text-[var(--muted-foreground)]">Coll / &lt;7cm</div><div class="font-bold text-[var(--success)]">0 / 0</div></div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold">Full RGB-Rendered Unseen-Maze Gauntlet (vis_nav_sim)</h3>
+            <span class="text-xs text-[var(--primary)] font-mono">v4: 0.55cm med • 1.95s think</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">Fresh unseen textured mazes (seeds 101..404) with zero mocked sensors: Unseen 41×41 drops <strong>692 → 586 ticks (-106)</strong> and <strong>124 → 32</strong> photo frames.</p>
+          <div class="w-full h-[250px]"><canvas id="chart-rgb" class="w-full h-full"></canvas></div>
+          <div class="grid grid-cols-4 gap-2 text-xs text-center pt-1 font-mono">
+            <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2"><div class="text-[var(--muted-foreground)]">Unseen 21</div><div class="font-bold">0.90cm / 502t</div></div>
+            <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2"><div class="text-[var(--muted-foreground)]">Unseen 31</div><div class="font-bold text-[var(--success)]">0.50cm / 545t</div></div>
+            <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2"><div class="text-[var(--muted-foreground)]">Unseen 41</div><div class="font-bold text-[var(--primary)]">0.41cm / 586t</div></div>
+            <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2"><div class="text-[var(--muted-foreground)]">Unseen 51</div><div class="font-bold">0.61cm / 843t</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Complete 16-Run Verified Live Matrix -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold">Verified Live Online Progression Matrix (All 16 Perfect 10.0/10 Runs)</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">Click any profile filter or click a row to jump straight into its live replay in Tab 1.</p>
+          </div>
+          <div id="matrix-filters" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <table class="w-full text-xs text-left border-collapse">
+          <thead>
+            <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+              <th class="py-2 pr-3">Grid</th>
+              <th class="py-2 pr-3">Profile</th>
+              <th class="py-2 pr-3">Session</th>
+              <th class="py-2 pr-3">Arrival</th>
+              <th class="py-2 pr-3">Heading</th>
+              <th class="py-2 pr-3">Plan / Live / Ref</th>
+              <th class="py-2 pr-3">Appr (Photo)</th>
+              <th class="py-2 pr-3">Final</th>
+              <th class="py-2 pr-3">Min Clr</th>
+              <th class="py-2 pr-3">Think (Mean)</th>
+              <th class="py-2">Peak Max</th>
+            </tr>
+          </thead>
+          <tbody id="matrix-body" class="divide-y divide-[var(--card-border)]"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+<script>
+// ==================== REAL VERIFIED DATA (4 GRIDS x 4 VERSIONS = 16 LIVE RUNS) ====================
+const RAW_GRIDS = [{"id":"d86a8f47a756","size":21,"label":"21x21","name":"Small","interval":1,"trajDesc":"7,202 / 7,202 (3 trajs)","cov":100.0,"start":[0.2,2.6,0.0],"refTicks":521,"optOpened":[],"verifiedWalls":[],"versions":{"neon":{"session":"e3a02bf34de4","attempts":1,"goal":[3.6,0.2,0.728],"goalCell":[1,18],"goalCost":0.342,"planTicks":347,"onlineTicks":356,"apprTicks":29,"distCm":0.98,"headDeg":0.25,"spl":1.0,"thinkS":7.39,"meanMs":20.69,"p95Ms":58.27,"maxMs":140.12,"nReplans":6,"nRepairs":4,"nPhoto":17,"gshiftCm":1.26,"minClrCm":9.0,"minClrApprCm":11.0,"finalAction":"CHECKIN","rej":0,"visInl":0,"visShiftCm":0.0,"pB":"FAAEARgA/QAaAPQAIADaACcA1ABEANMAXwDYAGkA5gBwAAkBegAUAYgAFAGsAA8BzwAIAfIA/wAAAfUACQHlAB4B2wAxAc0AMgG5AC0BlQAnAXIAJQFmAAwBVgD/AEkAAgEmAAkBEAAXAQsAOAELAFwBCwBpAREA","eB":"AAAUAAQBAACgAQAACgAWAP4Axf+bAQAAFAAYAPwAh/+YAQAAHgAdAOMAfP+GAQAAKAAjANgAsv98AQAAMgAnANUA7f92AQAAPABEANQAAABeAQAARgBdANcAKQBLAQAAUABnAOMAZgBJAQAAWgBsAPkAlgBUAQAAZABxAA0BWABfAQAAbgB7ABMBGwBcAQAAcAB8ABMBEQBbAQIAcwCFABMBAABWAQAAfQClABAB9f8+AQAAhwDBAA0B7v8sAQAAkQDgAAcB6f8XAQAAmwD5AP0Axv8CAQAApQACAfEAiv/zAAAArwAJAeUAr//mAAAAuQAaAd0A3v/YAAAAwwAxAc4Aov/CAAAAzQAyAcQAZv+4AAAA1wAxAaYAUP+cAAAA3QAuAZYAV/+OAAIA5gAoAX0ATP97AAAA8AAfAWEALv9qAAAA+gAgAWQA+P5sAAAA/AAbAWIA+P5tAAIA/wAUAVwAC/9vAAAACQEBAUYAOv9zAAAAEwH7ADUAbv9xAAAAHQECASUAh/9oAAAAJwEHARIAmf9hAAAAKwELAQ0AsP9dAAIALAELAQ0At/9dAAAANgEOAQsA9f9aAAAAQAEvAQsAAgA6AAAASgFLAQwABwAeAAAATgFXAQ0ADAASAAQATwFXAQ0AEgASAAAAVAFcARAALwAMAAEAWAFkARQASAAEAAUAXgFvARsANgAKAAEAZAFoARUASQABAAEA","rB":"cAB8ABMBAQDdAC4BlgABAPwAGwFiAAEAKwELAQ0AAQBOAVcBDQAAAFgBZAEUAAAA"},"neon_v2":{"session":"a197a556c54f","attempts":2,"goal":[3.6,0.2,0.728],"goalCell":[1,18],"goalCost":0.342,"planTicks":340,"onlineTicks":367,"apprTicks":27,"distCm":1.42,"headDeg":0.89,"spl":1.0,"thinkS":11.6,"meanMs":31.52,"p95Ms":53.94,"maxMs":455.37,"nReplans":2,"nRepairs":0,"nPhoto":16,"gshiftCm":0.56,"minClrCm":8.1,"minClrApprCm":9.0,"finalAction":"CHECKIN","rej":0,"visInl":0,"visShiftCm":0.0,"pB":"FAAEARQAAgEcAPAAIADYACgA1ABJANQAYgDbAGoA6wBzAA0BfQAVAZUAEwG4AA0B3AAHAfgA/gACAe8ACAHlACgB1QAyAcoAMQGmACsBggAkAWgAHgFiAAMBSgD+ADAABwEUABABDAArAQsATwELAGkBDwBrARIA","eB":"AAAUAAQBAACgAQAACgATAAEBxf+fAQAAFAAYAPoAiP+XAQAAHgAeAN0Aff+CAQAAKAAhANcAuP99AQAAMgAsANIA8/9xAQAAPABJANMACwBYAQAARgBdANYANABKAQAAUABmAOAAcQBJAQAAWgBuAPwAiABVAQAAZAB0AA0BSwBdAQAAbgB+ABQBEABbAQAAeACbABIB9P9HAQAAggC3AA4B8/8yAQAAjADYAAgB7v8bAQAAlgD1AP8A3P8FAQAAoAD5APwAof8BAQAAqgAJAeIArv/jAAAAtAAOAeIA3f/gAAAAvgAnAdUAuP/MAAAAyAAxAcoAfP++AAAA0gAxAa0AWv+iAAAA3AAuAZAAVf+JAAAA5gAoAXMAT/9zAAAA8AAlAWcAPf9rAAAA+gAdAWAACP9rAAAA/gAUAVgAFf9sAAQA/wAUAVgAG/9sAAAACQEUAVwA9v5uAAAAEwEAAVAAGv94AAAAHQH+AE4AV/95AAAAJwH+ADIAeP9uAAAAMQEEARUAhf9kAAAAOwEJARAAwf9fAAAARQEWAQ0A8f9SAAAATwE0AQwA/v80AAAAWQFTAQoA/v8XAAAAYAFmAQ4AJgAHAAEAZgFnARAAQwAEAAUAbQFkAQ4ASQAHAAEAbwFpARMASQABAAEA","rB":"/gAUAVgAAABmAWcBEAAAAA=="},"neon_v3":{"session":"37693b4dac54","attempts":3,"goal":[3.6,0.2,0.728],"goalCell":[1,18],"goalCost":0.342,"planTicks":333,"onlineTicks":356,"apprTicks":44,"distCm":0.61,"headDeg":1.2,"spl":1.0,"thinkS":11.3,"meanMs":31.65,"p95Ms":53.9,"maxMs":203.11,"nReplans":13,"nRepairs":7,"nPhoto":22,"gshiftCm":0.6,"minClrCm":7.0,"minClrApprCm":7.0,"finalAction":"CHECKIN","rej":0,"visInl":0,"visShiftCm":0.0,"pB":"FAAEARAAAwEbAO4AIADaAC0A0wBRANcAXwDbAGkA8wB3AA0BhAATAacADgHKAAYB7gD+APsA+QAIAeUAIwHZAC8B0AAxAbMAKwGPACUBbAAjAWQABQFPAP4AOQAFARYACwEPABwBCwBAAQsAYQEMAGsBEgA=","eB":"AAAUAAQBAACgAQAACgAOAAMBxv+lAQAAFAAZAPYAiv+UAQAAHgAfAN0Ai/+CAQAAKAAjANkAxv98AQAAMgA3ANMAAQBoAQIAPABWANoAIwBSAQAARgBmAOgAXwBOAQAAUABpAPQAfQBTAQAAUgBrAPgAfABVAQIAVQBtAAEBdQBZAQAAXwB5ABMBOgBdAQAAaQCJABYBCwBVAQAAcwCbABMB0f9HAQAAfQCuAA4B6/83AQIAhwDLAAYB5f8gAQAAkQDoAP4A5f8LAQAAmwD/APYAx//5AAAApQACAe4Amf/xAAAArwAIAeUAz//mAAIAuQAlAdkAzv/QAAAAwwAyAcsAkv+/AAAAzQA0AcEAWP+1AAAA1wAvAaIATv+ZAAAA4QAqAYUAW/+BAAAA6wAlAWgAQ/9rAAAA9QAfAWAAB/9pAAAA/wAHAU0AH/9xAAAACAEBAUAAU/9wAAIADgEBATAAdf9rAAAAGAEJARIAk/9fAAAAIgEOAQwAz/9aAAAALAEfAQkA//9KAAAANgE+AQgA//8sAAAAPAFPAQgA//8cAAQARAFPAQgAJgAcAAIARgFPAQgAKwAcAAIASAFPAQgAMgAcAAQASgFPAQgAOAAcAAQATAFOAQkAPgAcAAQATwFRAQsATAAYAAUAWQFcARAAKAANAAEAYwFnARMATQACAAUAZAFpARQARwABAAEA","rB":"MgA3ANMAAQBSAGsA+AABAH0ArgAOAQEArwAIAeUAAQAIAQEBQAABADwBTwEIAAAARAFPAQgAAQBGAU8BCAABAEgBTwEIAAAASgFPAQgAAABMAU4BCQAAAE8BUQELAAAAYwFnARMAAAA="},"neon_v4":{"session":"9c99e8e0105f","attempts":4,"goal":[3.607,0.195,0.739],"goalCell":[1,18],"goalCost":0.342,"planTicks":323,"onlineTicks":324,"apprTicks":25,"distCm":1.16,"headDeg":0.41,"spl":1.0,"thinkS":2.32,"meanMs":7.14,"p95Ms":40.1,"maxMs":164.44,"nReplans":10,"nRepairs":7,"nPhoto":18,"gshiftCm":0.96,"minClrCm":8.6,"minClrApprCm":9.0,"finalAction":"CHECKIN","rej":0,"visInl":276,"visShiftCm":0.89,"pB":"FAAEAQ4ABAEQAAMBFgD8ABsA7gAfANwAIADaACUA1gAtANMAPwDUAFEA1wBdANoAXwDbAGQA4gBpAPMAcAAEAXcADQF7ABEBhAATAZYAEgGnAA4BuQAKAcsABgHcAAMB7gAAAfQA/gD5APsAAQHuAAoB4wANAeIAHgHcAC0B0QAuAc8AMgG9ADABqwAuAZoAKgGIACcBdgAkAWcAJAFnAB4BYgAPAVcABAFJAP4AOAD/ACYABAEVAAcBEAAKAQ4AFQELACEBCwAzAQsARQELAFcBCwBjAQ0AawERAA==","eB":"AAAUAAQBAAChAQAABQARAAMB4/+jAQAACgAOAAMBxv+lAQAADwAVAP4AqP+dAQAAFAAZAPYAiv+VAQAAGQAcAOsAbf+MAQAAHgAgANwAi/+BAQAAIwAiANkAqP9+AQAAKAAkANcAxf97AQAALQApANUA4v91AQAAMgA2ANMAAABpAQAAMwA5ANMABgBmAQIANwBGANQAHQBdAQAAPABUANkAIgBUAQAAQQBiAOIAPwBOAQAARABlAOQAUQBNAQIARgBpAOkAXQBNAQAASwBqAO0AewBPAQAAUABtAPsAkQBWAQAAVQBwAAoBcwBeAQAAWgB1ABABVQBgAQAAXwB3ABIBNgBfAQAAZAB1ABEBGgBgAQAAZgB0ABEBDwBgAQIAaQB9ABEB/f9aAQAAbgCNABAB9/9OAQAAcwCdAA4B9/9DAQAAeACsAA0B9/84AQAAfQC6AAsB6/8vAQAAggDIAAcB6/8kAQAAhQDOAAYB8f8gAQIAhwDTAAUB5f8cAQAAjADhAAEB5f8SAQAAkQDwAP0A5P8HAQAAlgD5APkAxv8AAQAAmwD7APgAqP/+AAAAoAABAe0Ai//xAAAApQAHAeUAqv/oAAAAqgAJAeIAx//kAAAArwATAd4A2P/cAAAAtAAhAdgAxv/RAAAAuQAqAdAAp//HAAAAvgAsAc4Aif/EAAAAwAAuAccAfv+9AAIAwwAwAb0AbP+zAAAAyAAvAa4AW/+kAAAAzQAuAZ8AVv+YAAAA0gArAZAAUP+LAAAA1wApAYEAXP9/AAAA3AAnAXIAT/9zAAAA4QAmAWoASf9tAAAA5gAmAWoAK/9tAAAA6wAjAWgADv9tAAAA8AAXAV4ACP9uAAAA9QANAVMAIP9wAAAA+gAFAUcAPf9wAAAA/wABATgAWf9uAAIABAECASkAd/9pAAAACQEGARwAj/9jAAAADgEPAQ4Apv9aAAAAEwESAQwAxP9XAAAAGAESAQwA4v9XAAAAGgETAQwA7f9WAAIAHQEcAQsA//9NAAAAIgEqAQoA//8/AAAAJwE4AQoA//8xAAAALAFGAQoA/v8kAAAAMQFVAQoACQAWAAAAMwFbAQoAFQARAAUANgFeAQwAJgAOAAEAOwFjAQ4AQwAIAAEAQAFnARMAVQACAAEAQgFpARUASQABAAUAQwFnARMATwACAAUARAFpARUASQABAAEA","rB":"MwA5ANMAAQBEAGUA5AABAGYAdAARAQEAhQDOAAYBAQDAAC4BxwABAP8AAQE4AAEAGgETAQwAAQAzAVsBCgAAAEIBaQEVAAAAQwFnARMAAAA="}},"gridRle":"222,1,2,19,2,17,22,1,2,13,23,1,23,1,2,1,23,1,22,1,2,17,2,13,2,13,2,1,22,1,2,12,2,14,2,1,2,1,23,1,24,1,2,19,2,13,2,13,22,1,25,13,23,1,2,1,23,1,22,15,2,13,2,13,2,1,2,13,26,1,23,1,25,1,2,1,24,13,2,13,2,1,2,13,2,1,2,13,22,1,25,1,2,1,2,1,2,1,2,1,23,1,22,15,2,1,2,13,2,15,2,1,22,1,2,1,2,1,2,1,25,1,25,1,22,1,2,1,2,115,22,1,2,1,2,15,23,17,22,1,2,1,2,17,2,13,2,13,24,1,2,1,2,1,22,12,2,1,2,1,2,1,2,1,22,13,2,1,2,1,2,17,2,13,22,1,25,1,22,14,2,1,2,12,23,115,2,13,222"},{"id":"7334034f4eb3","size":31,"label":"31x31","name":"Midterm Map","interval":1,"trajDesc":"14,757 / 16,061 (3 trajs)","cov":97.3,"start":[0.2,2.6,0.0],"refTicks":812,"optOpened":[[9,28],[8,27]],"verifiedWalls":[[8,27],[11,26]],"versions":{"neon":{"session":"c02d1accbd6f","attempts":1,"goal":[4.6,1.0,2.82],"goalCell":[5,23],"goalCost":0.404,"planTicks":557,"onlineTicks":606,"apprTicks":21,"distCm":1.06,"headDeg":1.4,"spl":1.0,"thinkS":11.7,"meanMs":19.27,"p95Ms":42.95,"maxMs":1642.02,"nReplans":12,"nRepairs":9,"nPhoto":6,"gshiftCm":1.15,"minClrCm":8.0,"minClrApprCm":11.0,"finalAction":"CHECKIN","rej":0,"visInl":0,"visShiftCm":0.0,"pB":"FAAEATgABAFcAAUBYgALAWoAJQFkAD8BYgBQAW0AWgGLAFoBqwBTAbYARQHDACcBywAkAdkAJwHfAC4B5ABRAecAdQHxAIABCgGaASkBqwFNAa0BcQGtAXoBrwGCAb4BkAHVAZwB1QHAAdUB4AHEAfsBrQEbAp0BMwKbAUcCmAFNApEBTAJ2AUsCUwFJAi8BRwILAUUC5wA/AsMAPQK4AC0CsAAeAqcAHAKYABACdwAFAmUA6wFeANoBXADMAWAA","eB":"AAAUAAQBAADUAQAACgAyAAMBAAC4AQAAFABOAAQBAACeAQAAHgBaAAQBNQCTAQAAKABhAA0BcQCQAQAAMgBoACoBpQCYAQAAPABjAD8BsQCnAQAARgBiAFEBdACxAQAAUABpAFgBOACvAQAAWgB7AF4B/P+jAQAAZACXAFkB8f+KAQAAZgCcAFgB5f+FAQIAaQClAFUB0/99AQAAcwCzAEYBm/9pAQAAfQDBACwBj/9OAQAAhwDEACYBv/9IAQAAkQDLACMB+/9AAQAAmwDYACcBNQA4AQAApQDdAC0BcQA4AQAArwDiAEYBmwBFAQAAuQDkAGIBlQBYAQAAwwDnAHQBagBkAQAAzQD2AIMBTABmAQAA1wAMAZcBSwBqAQAA2QARAZwBRABrAQIA3AAZAaABMQBsAQAA5gA0AakBEwBmAQAA8ABRAawBBgBfAQAA+ABhAa0BAQBaAQIA/wB1AawBCQBTAQAACQF9AbABQwBVAQAAEwF/AbQBdABYAQAAHQGLAdABWwByAQAAJwGRAdYBHgB3AQAAMQGhAdcBAgB1AQAAOwHBAdcB7v9zAQAARQHaAcsBuv9nAQAASgHlAcEBuf9eAQIATwHvAbcBsv9VAQAAWQEEAqYB1/9GAQAAWgEHAqQB3f9GAQIAXgESAqEB7/9FAQAAaAEuApwB+/9IAQAAcgFJApUB0P9KAQAAfAFLApEBmf9GAQIAhgFOAogBYv9AAQAAkAFNAmwBYv8mAQAAmgFLAk8BVf8LAQAApAFJAjMBW//yAAAArgFHAhQBW//XAAAAuAFEAvcAW/++AAAAugFEAvIAW/+6AAIAvQFDAuoAVf+zAAAAxgE/AtEAVf+eAAQAzAE8Ar4AVf+QAAAA1gE5ArMAHv+HAAAA4AEwAq0A4/58AAAA4gEuAqwA1/55AAQA5QEmAqsAxP5yAAAA7wEIAqsAxP5dAAAA+QH6AasA5/5VAAAAAwL1AagAIv9QAAAADQLwAZ0AXv9DAAAAFALyAZgAh/9AAAIAHAL6AYsAq/88AAAAJgIIAn0Amf9BAAAAMAIOAnAAXf9DAAAAMgINAnAAUv9CAAIANQILAmYAQP8/AAAAPwIGAmMAAv86AAAASQLyAV0A3v4mAAAAUALmAVwAxv4cAAEAUgLhAVwAwP4XAAQAUwLeAVwAu/4UAAAAXQLKAWMAn/4BAAEAXgLKAWMApf4BAAEA","rB":"ZgCcAFgBAQDZABEBnAEBAPgAYQGtAQEASgHlAcEBAQBaAQcCpAEBAHwBSwKRAQEAugFEAvIAAQDGAT8C0QAAAOIBLgKsAAAAFALyAZgAAQAyAg0CcAABAFIC4QFcAAAA"},"neon_v2":{"session":"15697bf2dbfd","attempts":2,"goal":[4.6,1.0,2.82],"goalCell":[5,23],"goalCost":0.404,"planTicks":550,"onlineTicks":664,"apprTicks":14,"distCm":0.62,"headDeg":0.34,"spl":1.0,"thinkS":20.39,"meanMs":30.67,"p95Ms":48.81,"maxMs":643.11,"nReplans":24,"nRepairs":19,"nPhoto":3,"gshiftCm":1.18,"minClrCm":7.8,"minClrApprCm":11.0,"finalAction":"CHECKIN","rej":0,"visInl":0,"visShiftCm":0.0,"pB":"FAAEATgABAFcAAUBYgALAWkAJQFiAEEBYgBQAWoAWAGKAFsBrQBSAbcARAHDACgByAAmAdkAKgHiADkB5ABdAegAdwH5AIgBEwGhATEBrQFVAa0BeQGuAXsBrgGHAcoBjgHTAaIB1QHGAdQB5AHAAQACqgEhApsBOQKbAUcCmQFNAo4BTAJwAUoCTAFJAikBRwIFAUMC4QA9Ar0APAK3ABwCqAAdAqcAGgKNAAsCbAD+AWAA2wFbAMoBYQA=","eB":"AAAUAAQBAADUAQAACgAxAAQBAAC5AQAAEwBKAAQBAACiAQIAGQBaAAUBEwCUAQAAIwBjAAgBSgCMAQAAJwBjAAgBYQCMAQIAKABlAAoBZwCMAQAAMgBtACMBnwCQAQAAPABpADMB1wCbAQAARgBhAEMBtQCqAQAAUABhAE4BfQCvAQIAWgBpAFoBRgCwAQAAWwBpAFoBQQCwAQIAXwBuAF4BKQCuAQAAaQB3AF0B9v+mAQAAcwCTAFoB8/+OAQAAfQCqAFUB0v95AQAAhwCvAFIBqv9zAQAAkQC8ADoBhP9aAQAAmwDFACoBt/9JAQAApQDJACgB7/9FAQAApwDOACcB+/9AAQIAqgDXACcBDAA5AQAAsgDXACcBNwA5AQIAuQDiAC8BYAA2AQAAwwDlAD4BkwA+AQAAyADmAEsBmQBGAQIAzQDlAFMBnwBMAQAA0gDlAGABnwBVAQIA1wDkAG0BnQBgAQAA4QDmAHMBZgBkAQAA6wD1AIMBUQBnAQAA9QAJAZgBQwBsAQAA/wAdAaYBLQBvAQAACQE3AawB//9oAQAAEwFTAawB//9eAQAAHQFvAawBAABVAQAAJwF6Aa4BNABUAQAAMAGAAbQBZwBZAQIANgGEAb4BiABiAQAAQAGKAdEBXABzAQAASgGNAdIBNABzAQAAUAGPAdMBEgB0AQIAWQGoAdMB8f9xAQAAYwHIAc8B6v9rAQAAbQHiAcUBxf9iAQAAdwHzAbYBuv9UAQAAgQELAqYB0f9IAQAAiwEgAp0B9P9EAQAAlQE0Ap0B/v9JAQAAnwFIApsB0f9PAQAAqQFMApUBmf9KAQAAqgFNApIBk/9IAQIArgFNApIBff9IAQAAuAFNAnoBYP8zAQAAvQFNAm0BYP8nAQIAwgFMAl8BW/8ZAQAAzAFKAkABW//+AAAA1gFIAiIBYf/iAAAA4AFIAgYBYf/MAAAA6gFFAu0AUv+3AAAA8wFBAtUAXv+iAAQA+QE/AsUAUv+WAAAAAwI4ArEAJf+EAAAACgI1Aq8A/f6BAAIAEgItAqsA0f54AAQAHAIWAqsAxv5mAAAAIQIJAqsAxv5dAAIAJgL7AasAwf5VAAAAMALzAasA+f5RAAAANwLuAacAIP9LAAIAPwLqAaAATP9DAAAAQQLqAaAAV/9DAAIARALpAZ0AaP9AAAAATgLvAZUAoP89AAAAVQL9AYYAsf88AAIAXQIJAnwAt/9CAAAAZwINAnQAf/9DAAAAagIOAm0Ab/9DAAIAbAIOAmcAY/9CAAAAdgINAmYAK/9BAAAAdwINAmYAJv9BAAIAewIFAl4AD/86AAAAhQL8AVsA1v4xAAAAhwL6AVsAy/4vAAQAigLyAVsAu/4nAAAAkALiAV4Atf4XAAQAlgLRAWMApv4FAAEAlwLOAWQApv4CAAUAmALKAWUApv4BAAEA","rB":"EwBKAAQBAQAnAGMACAEBAFAAYQBOAQEAWwBpAFoBAQCnAM4AJwEBALIA1wAnAQEAyADmAEsBAQDSAOUAYAEBADABgAG0AQEAUAGPAdMBAQCqAU0CkgEBAL0BTQJtAQEA8wFBAtUAAAAKAjUCrwABABICLQKrAAAAIQIJAqsAAQA3Au4BpwABAEEC6gGgAAEAVQL9AYYAAQBqAg4CbQABAHcCDQJmAAEAhwL6AVsAAACQAuIBXgAAAJcCzgFkAAAA"},"neon_v3":{"session":"4da99a7c55b8","attempts":3,"goal":[4.6,1.0,2.82],"goalCell":[5,23],"goalCost":0.404,"planTicks":534,"onlineTicks":580,"apprTicks":32,"distCm":0.8,"headDeg":1.05,"spl":1.0,"thinkS":16.53,"meanMs":28.46,"p95Ms":36.76,"maxMs":178.0,"nReplans":10,"nRepairs":6,"nPhoto":17,"gshiftCm":0.51,"minClrCm":8.5,"minClrApprCm":8.0,"finalAction":"CHECKIN","rej":0,"visInl":0,"visShiftCm":0.0,"pB":"FAAEATgABAFcAAUBYAAIAWgAIgFkAEUBZwBQAX8AXAGiAFQBswBKAcEALAHHACYB1gAoAd8AMwHkAFYB5wB2AfYAhQEPAZ8BLAGtAVABrQF0AasBfAGuAYQBwgGPAdMBpAHVAcgB1AHmAcIBAAKpASECmwE2ApsBRwKYAUwCjQFKAmoBQwJGAT8CIwE/Av8APwLbADoCtwAzArIAHAKkABwCngATAnwABQJlAO4BXgDdAVsAzAFhAA==","eB":"AAAUAAQBAADUAQAACgAzAAMBAAC3AQAAFABSAAQBAACaAQAAHgBbAAUBPQCSAQAAKABlABEBfACPAQAAMgBnAC8BrACbAQAAPABmAEsBgQCqAQAARgBuAFQBQwCoAQAAUACBAFsBBgCdAQAAWgCcAFUB2v+EAQAAZACtAE8Btf9yAQAAbgC7ADgBhP9aAQAAeADGACYBwv9GAQAAggDLACQB//9BAQAAjADaACoBOwA5AQAAlgDfADIBdQA6AQAAoADkAFIBoABMAQAAqADkAGgBmQBdAQIArwDmAHQBbgBkAQAAuQD2AIUBSQBoAQAAwwALAZoBQQBtAQAAzQAiAakBHABvAQAA1wBAAasB/f9kAQAA2gBIAasB/f9gAQIA3ABPAasBAwBeAQAA5gBtAawBAwBWAQAA8AB8Aa0BOwBTAQAA+gCAAbIBeQBXAQAABAGLAc0BYQBvAQAADgGQAdEBIwByAQAAGAGpAdMB/v9wAQAAHgG8AdIB/f9vAQIAJwHXAcsBx/9nAQAALgHmAb4Buf9bAQIANgH5Aa0BtP9MAQAAQAERAp8B3/9CAQAASgElApoBAABDAQAAVAFEApkB5f9MAQAAXgFHApcBp/9LAQAAaAFNAoYBaf89AQAAcgFJAmgBV/8hAQAAfAFCAkoBUv8DAQAAhgE9AioBXv/jAAAAkAE8AgoBZP/IAAAAmgE8Au0AZf+xAAAAnAE8AugAXv+tAAIAnwE8AuAAZP+nAAAApgE8AswAZP+ZAAQArgE8ArcAUP+LAAAAuAE1ArAAE/+CAAAAwgEqAqwA1v52AAQAzAENAqwAwv5hAAAA1gH3AasA4f5TAAAA4AHzAagAHv9OAAAA6gHwAaAAW/9FAAAA9AHzAZcAmP9AAAAA9wH2AZMArP8/AAIA+QH6AY4Apf8+AAAAAwIKAnkAjf9BAAAADQIJAmcAUP89AAAAFAIJAmkAJf8+AAQAHAL8AVwA8v4xAAAAJgLrAVoA0/4hAAAAMALZAVsApP4QAAAANALOAV8ApP4GAAEANQLLAWAApf4EAAUAPwLSAWIAuP4HAAEARALMAWQApf4BAAEA","rB":"qADkAGgBAQDaAEgBqwEBAB4BvAHSAQEALgHmAb4BAQCcATwC6AABAKYBPALMAAAAwgEqAqwAAAD3AfYBkwABABQCCQJpAAAANQLLAWAAAAA="},"neon_v4":{"session":"a3cf645d48af","attempts":4,"goal":[4.608,1.005,2.812],"goalCell":[5,23],"goalCost":0.404,"planTicks":533,"onlineTicks":653,"apprTicks":40,"distCm":0.67,"headDeg":0.2,"spl":1.0,"thinkS":5.41,"meanMs":8.27,"p95Ms":45.51,"maxMs":161.62,"nReplans":23,"nRepairs":17,"nPhoto":20,"gshiftCm":1.44,"minClrCm":7.0,"minClrApprCm":8.0,"finalAction":"CHECKIN","rej":0,"visInl":59,"visShiftCm":1.0,"pB":"FAAEASYABAE4AAQBSgAEAVwABQFcAAUBYAAIAWUAEAFoACIBZgAzAWQARQFmAE4BZwBQAXMAWQF/AFwBkQBaAaIAVAGtAFABswBKAboAPAHBACwBwgApAccAJgHQACYB1gAoAdgAKQHiADgB5QBHAeUAWQHlAGsB6QB5AesAfAH4AIcBBQGUARIBoQEeAakBMAGtAUIBrQFUAa0BZQGsAXcBrAF3AasBfQGvAYIBuQGHAcoBigHPAY8B0wGVAdUBpwHVAbkB1QHLAdMB2wHMAegBwAH0AbMBAgKnARMCoAEhApsBJwKbATkCmwFCApoBRwKXAUkClQFNAooBTQJ4AUkCZgFHAlUBRAJDAUACMQE+AiABPwIOAUAC/ABAAuoAQALYAD8CxgA5ArQAPQK5ADECsAAgAqkAHQKoAB0CqAAcAp8AGgKNABMCfQALAm0AAwJkAP4BYQDsAV0A2gFbANcBXADKAWIA","eB":"AAAUAAQBAADVAQAABQAjAAMBAADGAQAACgAyAAMBAAC4AQAADwBBAAQBAACqAQAAFABRAAQBAACcAQAAGQBcAAQBFwCRAQAAHgBdAAQBMwCSAQAAIwBfAAcBUACQAQAAKABnABABbQCNAQIALQBpABUBigCNAQAAMgBqACIBnwCSAQAANwBoADABsQCbAQAAPABlAD8BpQClAQAAQQBmAE0BhwCsAQAARgBmAE0BawCrAQAASABmAE0BYACrAQIASwBtAFQBTwCqAQAAUAB2AFsBMQCnAQAAVQB5AFwBEwClAQAAWgCIAF0BBACZAQAAXwCWAF0B+P+OAQAAZACgAFwB5v+FAQAAZgCjAFsB2/+DAQIAaQCoAFkByv9+AQAAbgCtAFQBq/93AQAAcwC1AEgBjv9oAQAAeAC8ADkBhP9aAQAAfQDBAC4Bmv9PAQIAggDEACsBuP9KAQAAhwDJACYB1f9EAQAAjADLACUB8f9CAQAAkQDaACQBDgA1AQAAkwDaACQBGQA1AQIAlgDXACQBKgA3AQAAmwDiACsBRQA0AQAAoADiACsBZAAzAQAApQDkADABgAA1AQAApgDlADMBhgA2AQIAqgDlADMBnQA2AQAArwDmAEMBnQBBAQAAtADmAFMBngBMAQAAuQDmAGMBngBXAQAAvgDnAHIBiwBiAQAAwwDqAHsBbgBnAQAAyADsAH0BUgBoAQAAzQD3AIgBTABpAQAA0gACAZIBTABrAQAA1wAOAZwBSgBtAQAA3AAbAaUBMwBvAQAA4QAlAaoBFgBuAQAA5gAzAawB/v9qAQAA6wBCAawB/v9jAQAA8ABSAawB/v9eAQAA9QBgAasB7f9YAQAA+gBuAakBAABSAQAA/wB7AasBHABQAQAABAF6AasBOABRAQAACQF9Aa0BVgBSAQAADQGBAbIBbQBWAQIADgGCAbQBcwBYAQAAEwGDAbcBkABaAQAAGAGFAccBgwBpAQAAHQGIAc0BZgBvAQAAIgGOAdQBSQB1AQAAJwGOAdQBLAB1AQAALAGTAdcBDwB3AQAAMQGdAdcB//91AQAANgGsAdYB/v9zAQAAOwG+AdYB/v9yAQAAQAHNAdUB4P9wAQAAQQHQAdQB2/9vAQIARQHZAc4Bxv9qAQAASgHlAcQBrf9gAQAATwHuAbgBof9VAQAAVAH5AawBuv9KAQAAWQEFAqQB0f9EAQAAXgETAp0B4v9BAQAAYwEhApgB4v8/AQAAaAEhApgBAAA/AQAAbAEsApgBAABBAQQAbQEsApgBBgBBAQAAcgErApgBIgBCAQAAdAErApgBKwBCAQIAdgErApgBMABCAQIAdwErApgBMwBCAQAAeAErApgBNwBCAQIAegErApgBPQBCAQIAfAErApkBRQBCAQAAfQErApkBSQBCAQIAgQEyAp8BPABLAQAAhgE0AqEBHgBNAQAAiwFDAqQBAgBUAQAAkAFDAqQB5v9UAQAAlQFDAqQByf9UAQAAlgFDAqQBw/9UAQIAmgFNApwBrP9QAQAAnwFLApwBkP9QAQAApAFOApMBc/9JAQAAqQFPAoQBYf87AQAArgFOAnUBYv8tAQAAswFNAmQBXP8eAQAAuAFMAlQBW/8PAQAAvQFLAkQBW/8BAQAAwgFKAjQBW//yAAAAxwFJAiUBW//lAAAAzAFIAhUBW//XAAAA0QFGAgUBW//JAAAA1gFFAvYAW/+9AAAA2wFEAucAW/+xAAAA4AFBAtkAVv+lAAAA4QFBAtYAVv+jAAQA5QE/AswAUP+aAAAA6gE8Ar0AUP+OAAAA7wE3ArAAM/+CAAAA9AE3ArAAFv+CAAAA+QE1Aq4A+f5/AAAA/gEvAqwA3P55AAAA/wEsAqsA1/53AAQAAwIlAqsAxf5xAAAACAIXAqsAxf5mAAAADQIIAqsAxP5cAAAAEgL4AasA0P5SAAAAFwL4AawA7P5UAAAAHAL0AakACf9PAAAAIQLuAaQAJv9IAAAAIwLvAaQAMf9IAAIAJgLvAaQAQv9IAAAAKwLuAaIAX/9FAAAAMALvAZ4AfP9DAAAANALzAZYAkv8+AAIANQL1AZMAmP89AAAAOgL+AYYArf87AAAAPwIIAnsAqP8/AAAARAIMAnYAjP9BAAAASQINAnEAb/9BAAAATgINAmgAU/9AAAAAUgIMAmgAPP8/AAIAUwILAmUANv8+AAAAWAIIAmIAGv88AAAAXQIGAmAA/P45AAAAYgL6AVsA3v4uAAAAZwLrAVkAx/4hAAAAbALcAVkAyP4TAAAAcQLcAVkArP4TAAQAdgLcAVkAkP4TAAAAegLSAV8AnP4IAAUAewLSAV8Aov4IAAEAgALHAWIAsv4FAAEAhQK+AWMAx/4OAAEAigLLAWQAuP4AAAUAjQLLAWQAp/4BAAEA","rB":"KABnABABAQBIAGYATQEBAGYAowBbAQEAfQDBAC4BAQCTANoAJAEBAKYA5QAzAQEADQGBAbIBAQBBAdAB1AEBAGwBLAKYAQAAdAErApgBAQB2ASsCmAEBAHgBKwKYAQEAegErApgBAQB9ASsCmQEBAJYBQwKkAQEA4QFBAtYAAAD/ASwCqwAAACMC7wGkAAEANALzAZYAAQBSAgwCaAABAHEC3AFZAAAAegLSAV8AAACKAssBZAAAAA=="}},"gridRle":"232,13,2,15,2,119,24,1,23,1,2,1,2,12,24,1,211,1,22,13,2,15,2,15,2,1,2,13,2,17,22,13,2,14,22,13,2,1,2,1,2,1,23,1,2,1,26,1,2,1,2,17,2,1,2,1,2,1,2,111,22,1,2,1,2,1,27,1,2,1,2,0,23,1,24,13,23,1,2,15,2,13,2,1,2,1,2,1,2,1,2,1,2,1,0,1,0,13,22,1,25,1,2,1,2,1,23,1,27,05,24,15,2,13,2,1,2,15,2,1,0,1,0,1,0,1,0,1,2,1,26,1,25,1,2,1,23,1,27,03,2,1,22,13,2,13,2,15,2,19,2,1,0,1,2,1,22,13,23,1,217,03,2,1,22,15,2,113,2,13,2,1,0,1,2,1,22,13,2,1,213,1,2,1,2,1,25,1,22,1,2,1,2,13,2,17,2,1,2,1,2,1,2,15,2,1,22,1,2,1,2,1,23,1,2,1,23,13,2,1,2,1,25,1,2,1,22,13,2,15,2,1,2,15,2,1,2,13,2,15,24,1,23,13,2,1,23,1,2,1,2,1,23,1,22,14,22,1,2,1,2,15,2,13,2,17,2,13,2,13,22,1,2,1,2,1,27,1,22,1,24,1,23,12,22,1,22,13,2,17,2,17,2,1,2,17,22,1,29,1,27,1,2,1,2,13,2,1,24,13,2,15,2,15,2,113,24,1,2,1,23,1,2,1,2,15,27,1,23,1,22,13,2,13,2,1,2,17,2,19,2,1,22,1,25,1,2,1,2,1,2,13,2,1,2,1,23,1,25,1,22,13,2,13,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,17,24,1,2,1,23,1,23,1,2,1,2,1,2,1,2,1,26,12,22,15,2,17,2,1,2,113,232"},{"id":"fa948e96c322","size":41,"label":"41x41","name":"Large","interval":1,"trajDesc":"15,546 / 27,093 (3 trajs)","cov":88.8,"start":[0.2,2.6,0.0],"refTicks":857,"optOpened":[],"verifiedWalls":[],"versions":{"neon":{"session":"89ed4e0a4563","attempts":1,"goal":[6.6,4.8,1.898],"goalCell":[24,33],"goalCost":0.767,"planTicks":459,"onlineTicks":490,"apprTicks":45,"distCm":0.34,"headDeg":1.8,"spl":1.0,"thinkS":16.43,"meanMs":33.46,"p95Ms":47.17,"maxMs":1586.15,"nReplans":9,"nRepairs":7,"nPhoto":11,"gshiftCm":0.57,"minClrCm":8.0,"minClrApprCm":10.2,"finalAction":"CHECKIN","rej":0,"visInl":0,"visShiftCm":0.0,"pB":"FAAEAQ4ABQEUAA8BFwApARwAMAE8ADUBYAA2AYEAQwGiAFMBxABZAdYAVgHlAD0B+QAnARABJgE0ASYBWAEoAXIBLgGCAUMBiQFUAZABVwGhAVIBtgE9AcEBOgHYAUgB9wFbAf8BZwEQAoYBHwKnASUCxAElAugBJwL0AS4C+AE9AvYBSQLmAV0CyAFxAsMBiwLJAZoC2wGaAtgBlwLgAQ==","eB":"AAAUAAQBAAClAgAACgAOAAQBOwCrAgAACwAQAAYBQQCnAgIADwAKAAIBWwCvAgAAGQAPAA0BjwCmAgAAIwAVACsBcQCYAgAALQAcADIBNQCQAgAANAAsADcBCgB/AgQAPAAtADcB2/9+AgAARgA7AC0B0f9zAgAAUABbACYB+v9XAgAAVwBsACgBIwBGAgIAXwCAADUBTAAvAgAAaQCSAE4BUQAXAgAAcwCqAF0BFgD7AQAAfQC2AF0BCgDwAQAAhwDRAFsB4f/XAQAAkQDbAFIBpP/PAQAAmwDpADgBkv/LAQAApQD4ACUBz//FAQAArwACASUBBQC8AQAAtAAUASUB//+rAQIAuQAjASYBCwCdAQAAwwA/ASkBCgCDAQAAzQBeASwBCQBmAQAA1wBwAS4BKABWAQAA4QB7ATgBZABIAQAA6wCJAVQBYwAtAQAA7gCMAVgBUQApAQIA8ACMAVgBRQApAQAA+gCSAVsBCgAjAQAABAGaAVgBzv8cAQAADgGyAUIBtf8UAQAAGAG8AToB6/8QAQAAIgHFATsBJgAJAQAAJAHMAT0BMgACAQIAJwHUAUIBQwD5AAAAMQHmAVMBSADgAAAAOwH9AWoBTwDAAAAARQEMAn8BbQCnAAAATwEbApoBbACMAAAAVgElAq8BcgB5AAIAXgElArgBnQB2AAAAaAEmAtUBnQBvAAAAcgEnAvQBiQBvAAAAfAErAvkBTgBsAAAAgwExAvwBIwBmAAIAiwE4Av4B8v9hAAAAlQE4Av0Bt/9hAAAAnwFJAucBjP9LAAAAqQFWAtABq/9AAAAAswFlAsQB5v83AAAAvQF5AsQBFQAmAAAAxwGNAsgBLQAZAAAA0QGcAtgBaAAMAAAA2AGdAtgBkQANAAUA4AGcAsoBqgAXAAAA6gGUAuEBugABAAEA","rB":"CwAQAAYBAQA0ACwANwEAAFcAbAAoAQEAtAAUASUBAQDuAIwBWAEBACQBzAE9AQEAVgElAq8BAQCDATEC/AEBANgBnQLYAQAA"},"neon_v2":{"session":"92d2a707e4d4","attempts":3,"goal":[6.6,4.8,1.898],"goalCell":[24,33],"goalCost":0.767,"planTicks":445,"onlineTicks":487,"apprTicks":41,"distCm":0.36,"headDeg":2.11,"spl":1.0,"thinkS":16.29,"meanMs":33.38,"p95Ms":48.04,"maxMs":2286.69,"nReplans":5,"nRepairs":3,"nPhoto":6,"gshiftCm":0.85,"minClrCm":8.5,"minClrApprCm":9.1,"finalAction":"CHECKIN","rej":0,"visInl":0,"visShiftCm":0.0,"pB":"FAAEARAABQEUAAoBFgArAR4AMQE7ADUBXwA2AYEAQgGhAFEBxABYAdUAVgHkAD8B/gAnARgBJgE8AScBYAEqAXYBMgGEAUwBjAFVAZoBVQGqAUgBvgE6AcwBPgHpAVMB/AFhAQsCfgEbAp4BJQK7ASUC3wEnAvMBKQL1ATcC+AFFAu4BVwLPAWwCxAGJAscBmgLYAZgC3gGYAuEB","eB":"AAAUAAQBAAClAgAACgAQAAQBPACpAgAAFAATAAkBewCkAgAAHgASABkBnwCgAgAAKAASACQBagCdAgAAMgAcADABKwCQAgAAPAA8ADYBAABvAgAARABTADYBAABZAgQASwBWADUB2P9XAgAAVQBqADEBFQBFAgAAXwB8ADsBPwAwAgAAaQCTAE4BQAAVAgAAcwCuAFwBEAD4AQAAfQDLAFsB+P/cAQIAhwDTAFgBu//VAQAAkQDhAEMBkP/OAQAAmwDwACoBsf/KAQAApQD0ACUB7//IAQAArwAQASYBAQCuAQAAuQAtASUBAQCVAQAAwwBLAScBAAB6AQAAzQBoASoBDgBfAQAA1wB2AS8BRABRAQAA4QCAAT4BdgBAAQAA6wCMAVcBZAAqAQAA9QCMAVcBJwApAQAA/wCZAVYB6v8fAQAACQGiAU4Bs/8aAQAAEwG5ATsBy/8TAQAAHQG+ATsBAwAOAQAAJwHOAUIBPwD9AAAAMQHmAVIBMwDgAAAAOwH5AWABWQDJAAAARQEDAnIBbQC2AAAATwEQAosBbQCdAAAAWQEdAqYBcgCFAAAAYwEjArgBnwB4AAAAbQEiAtQBoABzAAAAdgEjAu8BhgByAAIAfAEmAvgBYgBxAAAAhgEuAv0BJQBrAAAAkAE0Av4B5/9lAAAAmgE+AvkBxf9aAAAApAFKAugBh/9KAAAArgFXAtABsv8/AAAAtAFmAsYB2P81AAIAvQF1AsMBDwAqAAAAxwGRAs4BNAATAAAA0QGZAtIBcgAPAAAA2AGbAtgBjwAMAAUA4AGaAs0BwAAUAAAA5wGUAuEBuQABAAEA","rB":"RABTADYBAAB9AMsAWwEBAHYBIwLvAQEAtAFmAsYBAQDYAZsC2AEAAA=="},"neon_v3":{"session":"517fb66faa10","attempts":4,"goal":[6.6,4.8,1.898],"goalCell":[24,33],"goalCost":0.767,"planTicks":433,"onlineTicks":445,"apprTicks":45,"distCm":0.44,"headDeg":1.26,"spl":1.0,"thinkS":12.51,"meanMs":28.05,"p95Ms":45.64,"maxMs":303.44,"nReplans":7,"nRepairs":5,"nPhoto":25,"gshiftCm":0.44,"minClrCm":8.9,"minClrApprCm":10.0,"finalAction":"CHECKIN-noplan","rej":0,"visInl":0,"visShiftCm":0.0,"pB":"FAAEARAABQEUAA0BFgAoAR8AMAE9ADUBYQA2AYIAQwGiAFIBxQBZAdgAUgHmADsB9wAnARUBJwE5ASsBXQEvAXQBNAGEAUwBjQFUAZUBVQGyAUABvAE7AdIBQwHwAVcBAgJrARECiwEfAqwBJALJASUC7QEpAvUBMQL3ATwC9QFPAtkBaQLGAYwCyAGYAtUBmALhAZgC4QE=","eB":"AAAUAAQBAAClAgAACgARAAQBOgCoAgAAFAASAAcBdwCmAgAAHgATABkBnACfAgAAKAAVACkBZgCZAgAAMgAhADIBKQCLAgAAPAA+ADYB/v9uAgAARgBdADYBBQBQAgAATgBxADwBKAA7AgIAVQCEAEUBKAAmAgAAXwCfAFEBKQAJAgAAaQC3AFwBEgDvAQAAbwDHAFwB7v/gAQIAeADRAFUBuf/YAQAAggDkAD4Blf/OAQAAjADxACwBu//IAQAAlgAAASYB9/+9AQAAoAAgAScBDQCfAQAAqgA8ASsBBwCEAQAAtABbAS8BDABnAQAAvgBxATQBOABRAQAAyAB9AUMBdABAAQAA0gCHAVQBRAAvAQAA3ACNAVYBDgApAQAA5gCYAVQB0/8gAQAA5wCaAVIBzf8fAQIA6wCkAUsBwv8bAQAA9QC8ATsB1/8QAQAA/wDBATsBEwAMAQAACQHTAUUBQQD4AAAAEwHsAVUBNgDaAAAAGgH3AV8BVADMAAIAIgEEAnIBbQC1AAAALAESAowBbQCbAAAANgEeAqcBbACDAAAAQAElAsABnQBzAAAASgElAt4BnQBvAAAAVAEnAvABbABuAAAAXgEqAvUBLwBsAAAAaAE1AvcB8v9iAAAAcgE9AvQBuf9ZAAAAfAFLAuEBmv9JAAAAhgFgAsoBy/84AAAAiAFmAscB1/80AAIAiwFuAsQB6f8vAAAAlQGJAsUBJQAdAAAAnwGWAswBVQAVAAAAowGUAskBbQAYAAEApAGUAskBcwAYAAAArgGYAtcBogAKAAEAsgGXAuEBuQADAAUAswGWAuQBswADAAEAuQGZAtMBwAAPAAUAvQGUAuEBwAABAAEA","rB":"TgBxADwBAQBvAMcAXAEBAOcAmgFSAQEAGgH3AV8BAQCIAWYCxwEBALIBlwLhAQAAuQGZAtMBAAA="},"neon_v4":{"session":"e7f01c018c69","attempts":5,"goal":[6.596,4.805,1.904],"goalCell":[24,33],"goalCost":0.767,"planTicks":436,"onlineTicks":445,"apprTicks":46,"distCm":1.07,"headDeg":1.13,"spl":1.0,"thinkS":4.99,"meanMs":11.18,"p95Ms":48.48,"maxMs":190.33,"nReplans":19,"nRepairs":14,"nPhoto":26,"gshiftCm":0.56,"minClrCm":8.1,"minClrApprCm":12.0,"finalAction":"CHECKIN","rej":0,"visInl":40,"visShiftCm":0.62,"pB":"FAAEAQ4ABAEQAAUBEgAIARQADQEUABkBFgAoARYAKAEfADABKwA0AT0ANQFPADUBYQA2AXIAOgGCAEMBkgBLAaIAUgGzAFgBxQBZAdcAVQHWAFUB3gBLAeYAOwHxAC4B+wAnAQoBJQEcAScBLgEqAUABLQFSAS8BYwEyAXUBNQFyATQBfgFBAYcBUQGJAVMBlAFXAZoBVgGcAVQBpgFMAbMBQAG4AT0BvgE8AcQBPAHTAUQB4gFOAfEBWAH7AV8B/wFmAQYCdwENAogBFQKYARwCqAEiArYBJALIASQC2gElAuwBKAL3AScC9AEvAvgBMAL3ATkC9gFAAvEBSwLjAVQC0wFiAsgBbQLFAX8CxQGLAsgBjgLJAZkC1wGZAtcBmQLaAZcC3wE=","eB":"AAAUAAQBAAClAgAABQAUAAUBHAClAgAACgARAAQBNwCnAgAACwARAAQBPQCnAgIADwANAAIBVgCsAgAAFAAPAAcBcQCoAgAAGQARAA0BjQClAgAAHgATABsBjQCfAgAAIwAWACYBcQCZAgAAKAAWACYBVACZAgAALQAfAC0BOACOAgAAMgAnADEBGwCFAgAANwA3ADMBCgB1AgAAPABGADQBBABmAgAAQQBUADUBBQBYAgAARgBjADcBFgBJAgIASwBxADwBJwA7AgAAUAB+AEIBJwAsAgAAVQCMAEgBMwAeAgAAWgCYAE8BKAAQAgAAXwCmAFUBKAABAgAAZACzAFsBEgDzAQIAaQDBAFsB9v/lAQAAbgDPAFgB4P/YAQAAcwDSAFYBxP/WAQIAeADUAFQBp//VAQAAfQDdAEkBof/QAQAAggDlAD4Bov/MAQAAhgDsADUBtP/JAQIAhwDuADMBu//IAQAAjAD6ACsB1//AAQAAkQAKASYB8/+zAQAAlgAZASUB/v+mAQAAmwApASQBBACZAQAAngAuASUBFQCUAQIAoAAzASYBFACPAQAApQBAASkBFACCAQAAqABJASsBEwB6AQIAqgBOASwBHgB0AQAArwBdATABHgBlAQAAtABpATUBHgBYAQAAuQBzATkBNwBOAQIAvgBzAToBVABNAQAAwwB9AUUBUwA/AQAAyACIAU8BQwAxAQAAzQCPAVUBMgAnAQAA0gCPAVUBFgAnAQAA1wCYAVYB+f8gAQAA2ACbAVYB8/8dAQIA3ACbAVUB3f8dAQAA4QCfAVIBwf8bAQAA5gCoAUoBsP8YAQAA6wCzAUABwf8UAQAA8AC5ATwB3P8RAQAA9AC5AT0B9P8RAQIA9QC8AT0B+f8OAQAA+gDCAT0BFQAKAQAA/wDKAUABLAACAQAAAgHSAUQBMQD5AAIABAHVAUUBOwD2AAAACQHgAU8BRwDnAAAADgHrAVgBRwDZAAAAEwH3AWQBSADIAAAAGAEAAm4BYAC7AAAAHQEIAnsBcgCtAAAAIgEMAoYBdwCjAAAAJwESApIBcQCXAAAALAEYAp8BdgCMAAAAMQEeAq0BcQCAAAAANgEjArkBiQB4AAAAOwElAsYBmgByAAAAPQElAssBmgBxAAIAQAElAtMBoABvAAAARQElAuEBoABvAAAASgEmAu8BiABvAAAATAEnAvUBfQBuAAQATwEmAvIBbABvAAAAVAEpAvQBTwBtAAAAWQEtAvgBMwBpAAAAXgEtAvgBFgBpAAIAYwEyAvkB+f9kAAAAaAE1AvgB3v9iAAAAaQE3AvcB2f9fAAIAbQE6AvUBwv9cAAAAcgFBAu4Bq/9UAAAAdwFKAuMBmv9KAAAAfAFTAtcBof9CAAAAgQFdAswBvf87AAAAhgFkAscB2v82AAAAiwFsAsUB9v8wAAAAkAF6AsYBEwAlAAAAlQGHAskBDQAbAAAAmgGLAskBKgAZAAQAnwGNAswBRgAWAAAApAGOAs4BYwAUAAUAqQGUAtoBfwAHAAEArQGVAt0BlAAEAAUArgGVAuABjgABAAEAswGTAtsBgwAGAAEAtAGTAtsBiAAGAAUAuAGUAt0BnwAEAAEAvQGUAuABuwABAAEA","rB":"CwARAAQBAQBGAGMANwEBAGQAswBbAQEAcwDSAFYBAQCGAOwANQEBAJ4ALgElAQEAqABJASsBAQC5AHMBOQEBANgAmwFWAQEA9AC5AT0BAQACAdIBRAEBAD0BJQLLAQEATAEnAvUBAABeAS0C+AEBAGkBNwL3AQEAmgGLAskBAACkAY4CzgEAAK0BlQLdAQAAtAGTAtsBAAA="}},"gridRle":"242,15,2,13,2,17,2,17,2,1,2,1,2,13,2,1,0,1,0,1,26,1,2,1,2,1,2,1,23,1,2,1,2,1,25,1,2,0,2,1,2,1,2,1,2,05,22,13,2,13,2,1,2,1,2,13,2,13,2,13,2,1,2,1,2,15,2,1,0,1,0,1,22,1,27,1,2,1,2,1,29,1,2,1,2,02,15,2,05,22,19,2,1,2,13,2,17,2,1,2,1,0,13,2,1,2,1,0,1,0,1,22,1,26,1,22,1,23,1,23,1,25,1,2,1,23,1,2,1,2,05,22,1,2,111,2,13,2,13,2,13,2,15,2,1,2,1,0,1,0,1,22,1,25,1,28,12,23,1,2,1,27,13,2,05,22,1,2,13,2,13,2,17,2,13,2,13,2,17,2,1,0,1,0,1,22,1,2,1,2,1,23,1,2,1,23,1,2,1,2,1,25,13,22,14,2,05,22,13,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,111,2,1,2,1,2,1,0,1,0,1,26,1,2,1,2,1,2,1,2,13,2,1,2,1,26,14,23,1,2,03,2,1,22,15,2,13,2,1,2,15,2,1,2,13,2,13,2,15,2,1,2,1,2,1,22,1,27,1,2,12,24,1,23,13,2,1,2,1,23,12,22,1,04,22,19,2,19,2,13,2,1,2,13,2,1,2,13,0,1,0,1,26,13,2,1,2,1,27,1,2,13,23,1,2,1,2,1,23,12,22,0,22,111,2,15,2,13,2,13,2,1,2,13,2,15,2,1,22,1,26,14,2,1,23,1,27,13,25,05,2,0,22,19,2,13,2,15,2,17,2,1,0,1,0,1,0,1,0,1,0,1,210,1,25,1,25,1,22,14,2,05,23,02,1,22,13,2,13,2,1,2,15,2,15,2,15,2,1,0,1,0,1,2,1,2,13,24,1,2,1,2,1,2,13,2,13,2,1,25,1,2,1,2,1,27,1,2,1,02,22,13,2,1,2,19,2,13,2,13,2,13,2,15,2,13,0,1,22,1,23,1,23,13,23,1,23,1,2,1,23,13,2,1,23,12,24,0,22,15,2,13,2,1,2,13,2,15,2,13,2,13,2,1,2,15,2,1,22,1,25,1,2,1,2,1,2,12,22,13,23,13,27,13,2,1,2,0,22,1,2,15,2,15,2,15,2,1,2,13,2,1,2,13,2,15,2,1,22,1,23,1,27,1,2,1,23,1,2,1,2,13,2,12,22,1,23,13,2,0,22,13,2,13,2,17,2,15,2,1,2,1,2,13,2,15,2,1,2,1,24,1,23,1,2,1,27,13,23,13,23,1,2,1,2,1,23,1,2,0,22,1,2,15,2,13,2,13,2,13,2,13,2,17,2,1,0,1,2,1,2,1,22,0,23,15,2,1,2,1,2,1,2,1,23,1,23,1,28,02,2,12,0,22,1,0,1,2,1,2,15,2,1,2,1,2,13,2,1,2,15,2,1,0,1,0,1,0,1,2,13,22,0,23,1,23,13,2,1,2,1,25,1,28,06,2,1,2,1,22,1,2,13,2,15,2,1,2,17,2,1,0,1,0,1,0,1,0,1,0,1,0,1,2,1,2,1,22,1,2,1,23,1,22,12,2,1,210,012,2,1,2,1,22,13,2,19,2,1,0,13,2,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,2,1,2,1,22,1,23,1,2,15,29,015,2,1,2,1,22,15,2,111,2,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,2,1,2,1,242"},{"id":"70594c50463a","size":51,"label":"51x51","name":"Extra Large","interval":5,"trajDesc":"7,908 / 9,155 (5 trajs)","cov":98.9,"start":[0.2,2.6,0.0],"refTicks":829,"optOpened":[],"verifiedWalls":[],"versions":{"neon":{"session":"fedcd5faa711","attempts":2,"goal":[4.0,6.6,4.558],"goalCell":[33,20],"goalCost":0.525,"planTicks":523,"onlineTicks":556,"apprTicks":53,"distCm":1.52,"headDeg":0.53,"spl":1.0,"thinkS":19.16,"meanMs":34.4,"p95Ms":49.85,"maxMs":1331.02,"nReplans":8,"nRepairs":5,"nPhoto":23,"gshiftCm":1.51,"minClrCm":7.3,"minClrApprCm":15.0,"finalAction":"CHECKIN","rej":0,"visInl":0,"visShiftCm":0.0,"pB":"FAAEATgABQE9AA0BRQAqAUcASgFMAFEBbABaAYUAYgGbAH8BogCCAagAggG5AG0BzABPAeIAMwH9ABoBGgEFAT0BAgFOAQgBWgEfAWkBMQGCAToBjAFJAZABbAGcAYQBqQGlAbABtgG4AbgB2gHCAfUB1gH4AeEB9AHuAeEBAgLgAQoC1wEgAsYBQAK5AUcClQFEAn4BRgJ1AVUCdwFyAn4BhgKOAZMCjgGTAowBlQKMAZUC","eB":"AAAUAAQBAAAoAgAACgAzAAQBDAATAgAAFAA2AAUBSgAQAgAAHgBCABoBiQD4AQAAKABFADgBnADgAQAAMgBJAEsBagDQAQAAPABQAFEBLADGAQAARgBtAFkBFACtAQAAUACDAGEBQACYAQAAWgCXAHcBZQB6AQAAZACfAIEBJwBuAQAAbgCoAIEB6f9oAQAAeACtAH0Bsv9oAQAAggC7AGYBjf9yAQAAigDIAFMBpv96AQIAkQDUAEMBrP+BAQAAmwDpAC4BrP+LAQAApQD/ABoBv/+UAQAAqAAFARYBv/+XAQIAqgAKARMBzf+YAQAAtAAnAQcB8P+bAQAAvgBGAQQBEACXAQAAyABOAQgBTQCRAQAA0gBYARsBbQB9AQAA3ABgASsBRwBsAQAA5gB1ATcBFQBeAQAA8ACAATsBUgBaAQAA+gCNAVQBkQBAAQAA/QCNAV4BlgA2AQIA/wCOAWUBigAvAQAACQGXAX4BWwAWAQAAEwGlAZQBcwABAQAAHQGsAasBeQDrAAAAHwGvAbABbADmAAQAIgGrAagBfwDtAAAALAGuAbYBYADgAAAANgGxAbgBIwDeAAAAQAG9AbgB/v/gAAAASgHXAb4BOgDhAAAAVAHsAc0BQgDcAAAAXgH5AdkBbADWAAAAaAH6AeIBqgDPAAAAawH5AeYBvADLAAIAbQH3AewByQDFAAAAdwHoAfgB9ACzAAAAgQHeAQUCtgCjAAAAiwHeARECtwCZAAAAlQHSASQC1QCBAAAAmwHJATQC4gBwAAQApAHKATQCqgBxAAAArgHMATwCngBrAAAAuAHMAT8C2gBoAAAAwgHFAUUCGAFfAAAAzAGoAUcCTgFRAAAA1gGKAUMCLgFSAAAA4AF+AUUC8wBRAAAA6gF4AVICtABGAAAA8wF4AWsCmQAwAAIA+QF8AXwCdAAgAAAAAwKLAZQCUAAFAAAABAKOAZcCSQAEAAUACAKRAZkCMAAEAAEAEgKRAZkC8/8EAAEAHAKUAZgCt/8EAAAAJgKSAZoCef8GAAAALAKRAZUCVP8BAAEA","rB":"igDIAFMBAQCoAAUBFgEBAP0AjQFeAQEAHwGvAbABAABrAfkB5gEBAJsByQE0AgAA8wF4AWsCAQAEAo4BlwIAAA=="},"neon_v2":{"session":"2997400be86b","attempts":4,"goal":[4.0,6.6,4.558],"goalCell":[33,20],"goalCost":0.525,"planTicks":527,"onlineTicks":559,"apprTicks":55,"distCm":1.38,"headDeg":1.61,"spl":1.0,"thinkS":17.66,"meanMs":31.54,"p95Ms":50.2,"maxMs":535.13,"nReplans":12,"nRepairs":10,"nPhoto":18,"gshiftCm":1.37,"minClrCm":8.0,"minClrApprCm":11.2,"finalAction":"CHECKIN-noplan","rej":0,"visInl":0,"visShiftCm":0.0,"pB":"FAAEATgABQE9AA0BRAAqAUcASgFMAFEBawBaAYMAXwGVAHYBoQB/AaoAfgG4AG8BywBRAeIANQH8ABwBGAEGATsBAAFRAQcBWgEdAWMBLQGBATkBiwFIAZABawGbAYQBqwGkAa4BswGyAbcBzwG8Ae0B0AH2AdgB9wHpAegB+wHgAQQC3QEWAswBNQLDAUECoAFGAn0BRwJ3AU0CdAFrAn0BigKLAZUCjgGWAo4BlgKOAZMC","eB":"AAAUAAQBAAAoAgAACgAyAAQBCwAUAgAAFAA1AAUBRgARAgAAHgBCABkBggD5AQAAKABGADcBjgDhAQAALwBIAEgBgADTAQIANwBPAFcBUQDDAQAAQQBZAFwBGgC4AQAASwB3AF4BBACiAQAATwB9AF8BGwCdAQIAUAB9AF8BFQCdAQAAWgCHAGEBLgCWAQAAZACRAGwBaACGAQAAbgCcAH0BPgByAQAAeACdAH0BCQByAQAAggCpAHwBz/9rAQAAjAC3AG0Bk/9vAQAAlgDHAFMBpf96AQAAmwDQAEYBpP+BAQIAoADVAEIBwv+CAQAAqgDrACwBqv+MAQAAtAABARgBu/+WAQAAvgAaAQgB0/+eAQAAyAA2AQIBAQCcAQAA0ABNAQYBKQCTAQIA1wBUAQsBUwCNAQAA4QBcAR4BjgB5AQAA6wBfASoBWABtAQAA9QBnATABIwBmAQAA/wCBAToBNABaAQAACQGLAUUBcABPAQAAEQGRAVwBkQA4AQIAGAGQAWwBogAoAQAAIgGUAXcBbgAdAQAALAGjAZIBbwACAQAANgGtAagBhgDuAAAAOgGwAbMBeQDjAAIAOwGxAbYBdADhAAAARQGyAbgBOADeAAAATwG1AbgBBADfAAAAWQHSAb4BMQDgAAAAYwHqAc8BSgDZAAAAbQH2AdoBbADUAAAAdwH2AeIBqADNAAAAgQHyAe0B4gDBAAAAhwHkAfoB7QCvAAIAkAHiAQICvgCoAAAAmgHhAQ0CpwCeAAAApAHZARwC1ACMAAIArgHMATMCvgByAAAAuAHAAUQC+ABdAAAAwgGyAUkCLQFSAAAAzAGkAUgCOAFPAAAA1gGMAUUCMAFPAAAA4AF+AUgC9wBOAAAA4wF6AU0C5gBKAAIA5QF2AVIC2gBHAAAA7wFvAWECoAA9AAAA+QF0AX0CfAAkAAAAAQJ6AYUCZgAaAAIACAKFAZACOwAMAAAACwKNAZUCKQAEAAUADQKQAZcCHQACAAEAFwKTAZYC5P8DAAEAGgKTAZYC0v8DAAUAHAKTAZYCxv8DAAAAJgKTAZYCjP8CAAAALwKRAZMCVf8BAAEA","rB":"LwBIAEgBAQBPAH0AXwEBAJsA0ABGAQEA0ABNAQYBAQARAZEBXAEBADoBsAGzAQEAhwHkAfoBAQCkAdkBHAIBAOMBegFNAgEAAQJ6AYUCAQALAo0BlQIAABoCkwGWAgAA"},"neon_v3":{"session":"7146171f24c8","attempts":5,"goal":[4.0,6.6,4.558],"goalCell":[33,20],"goalCost":0.525,"planTicks":513,"onlineTicks":594,"apprTicks":138,"distCm":0.51,"headDeg":0.08,"spl":1.0,"thinkS":17.94,"meanMs":30.15,"p95Ms":50.26,"maxMs":209.43,"nReplans":10,"nRepairs":5,"nPhoto":96,"gshiftCm":0.46,"minClrCm":8.0,"minClrApprCm":12.6,"finalAction":"CHECKIN","rej":0,"visInl":0,"visShiftCm":0.0,"pB":"FAAEAS8ABAE7AAsBRQAtAUcASwFQAFMBcgBcAYYAYwGdAH4BqQB+AbMAdgHFAFgB3AA8AfQAIgERAQwBMgEAAUwBBgFaARoBYgEtAXUBNQGHAUQBjwFnAZsBggGpAaMBrQGxAbcBuAHRAbwB7wHQAfkB3gH5AecB5wH8AeABCALcARYCzAE2Ar8BQgKcAUYCgQFFAngBUAJ3AW4CfQGFApIBlgKPAZYCkAGXApEBmAI=","eB":"AAAUAAQBAAAoAgAACgAwAAQBDAAVAgAAFAA2AAgBRwAOAgAAHgBCABwBgwD3AQAAKABFADcBmgDhAQAAMgBHAEkBagDSAQAAPABQAFABLQDHAQIARgBsAFkBGwCtAQAAUACIAGUBQACSAQAAWgCQAHABYgCEAQAAZACdAHwBKABzAQAAbgCmAHwB7P9tAQAAeACwAHYBs/9rAQAAggDBAF0Bm/92AQAAjADSAEYBrP+AAQAAlgDmAC8Bpv+MAQAAoAD8ABwBvv+UAQAAowACARcBvv+XAQIApQAHARMBy/+YAQAArwAiAQgB7P+bAQAAuQBAAQQBBgCYAQAAwwBLAQcBPwCTAQAAzQBZARgBewCAAQAA1wBfASkBVwBvAQAA4QBrATABKABlAQAA6wB+ATsBUABaAQAA8wCIAUoBgQBKAQIA+gCNAV8BhgA1AQAABAGWAXsBYwAZAQAADgGlAZgBdQD9AAAAGAGwAbMBdADjAAAAIgG1AbkBOQDeAAAALAG8AboBAwDeAAAANgHVAcIBPQDdAAAAOwHgAcsBPgDZAAIAQAHrAdMBPgDVAAAASgH0AdsBcgDTAAAAVAH4AeYBrgDKAAAAXgH0AesB6gDEAAAAaAHhAf4B6QCqAAAAcgHfAQYCrgCjAAAAfAHeAQ8CxgCaAAAAhgHRASoCzAB9AAAAkAHIAToC6gBqAAAAmgG0AUUCJAFXAAAApAGTAUQCRQFQAAAArgGBAUQCDAFRAAAAuAF3AVAC0ABIAAAAvgF1AVgCrQBBAAIAxwF4AXQCegAoAAAA0QGDAY8CbgAOAAAA2wGHAZQCMgAJAAAA3wGNAZYCJgAEAAUA4AGQAZcCKwADAAEA6gGQAZUCaAABAAEA9AGQAZUCowABAAEA9QGQAZUCqQABAAUA+QGQAZUCwQABAAEAAwKPAZUC+wABAAEADQKPAZUCNAEBAAEADgKPAZUCOgEBAAUAEgKJAZUCIgEGAAEAHAKSAZQC6AADAAAAJAKQAZQCugAAAAUAKwKQAZQC5AAAAAAANQKQAZUCHAEAAAEAPwKQAZQCVwEAAAEARwKQAZQChwEAAAQATgKQAZQCsAEBAAEAUgKQAZQCxwEBAAEA","rB":"PABQAFABAQCjAAIBFwEBAPMAiAFKAQEAOwHgAcsBAQC+AXUBWAIBAN8BjQGWAgAA9QGQAZUCAAAOAo8BlQIAACQCkAGUAgAARwKQAZQCAAA="},"neon_v4":{"session":"545f81b75788","attempts":6,"goal":[3.996,6.6,-1.725],"goalCell":[33,20],"goalCost":0.525,"planTicks":512,"onlineTicks":526,"apprTicks":58,"distCm":0.93,"headDeg":0.64,"spl":1.0,"thinkS":5.06,"meanMs":9.61,"p95Ms":39.33,"maxMs":173.68,"nReplans":12,"nRepairs":8,"nPhoto":32,"gshiftCm":0.5,"minClrCm":8.9,"minClrApprCm":9.1,"finalAction":"CHECKIN","rej":0,"visInl":77,"visShiftCm":0.37,"pB":"FAAEASYABAEvAAQBNwAHATsACwFDABsBRQAtAUUAPwFHAEsBSQBOAVAAUwFhAFkBcgBcAYQAYAGGAGMBkQBxAZ0AfgGgAH4BqQB+AakAfgGwAHkBugBqAcQAWwHPAE0B2gA+AeUAMAHxACMBAAEYAQ4BDQEdAQQBLwEAAUABAgFMAQYBUAEJAVkBGQFeASoBXgErAWMBLgFxATMBfgE5AYIBPgGKAU4BjgFfAZIBcQGaAYEBogGRAakBoQGsAa0BrgG2Aa8BtgGxAbcBugG4AcwBugHZAcEB5wHMAfUB2AH2AdoB9wHdAfYB6QHyAfEB5QH9AeABBALgAQcC4AEQAtoBGwLRASoCyQE7AsUBPwLAAUMCsgFFAqABRAKOAUQCggFGAn8BSAJ6AU4CdAFfAnUBcQJ7AYICfgGKAoIBjgKSAZYCjAGWAowBlgKPAZQCjgGXAo8BlQKPAZUC","eB":"AAAUAAQBAAAnAgAABQAjAAQBAAAdAgAACgAyAAQBDAATAgAADwA0AAYBKQARAgAAFAA2AAgBRwAOAgAAGQA8AA8BZQAFAgAAHgBCABwBgwD3AQAAIwBFACoBlQDrAQAAKABFADgBmgDgAQAALQBGAEUBiADWAQIAMgBLAFEBagDKAQAANwBKAE4BTADNAQAAPABQAFQBLgDEAQAAQQBbAFgBEAC6AQAARgBpAFoBEQCuAQAASwB4AFsBBwCkAQAATQB7AFsBEwChAQIAUACBAF0BJACcAQAAVQCBAF4BQgCbAQAAWgCLAGgBXwCNAQAAXwCUAHUBWgB+AQAAZACeAH8BPABwAQAAaQCcAH0BHwBzAQAAbgCkAH4BAQBsAQAAcwCsAH4B5P9nAQAAeACrAH0Bx/9oAQAAfQCyAHcBqP9pAQAAggC6AGsBnf9tAQAAhwDCAF8Bqf9zAQAAjADLAFQBqf93AQAAjgDPAFABnP95AQIAkQDTAEgBov99AQAAlgDbAD0Bov+DAQAAmwDkADMBov+JAQAAnwDrACoBtP+NAQIAoADtACgBuv+OAQAApQD5ACABwP+SAQAAqgAFARcBwP+WAQAArwATAQ4Bwf+aAQAAtAAfAQcB3v+cAQAAuQAtAQMB4/+dAQAAvgAwAQIBAQCdAQAAwwA+AQMBEwCZAQAAyABJAQcBKgCUAQAAzQBOAQkBSACQAQAA0gBTAQ8BZwCJAQAA1wBZAR0BfgB7AQAA3ABdASsBdwBtAQAA4QBbASgBWgBwAQAA5gBfASwBPQBrAQAA6wBmATABJQBmAQAA8AB0ATYBJQBfAQAA9QB8AToBQQBbAQAA+gCAAT4BYQBWAQAA/wCHAUoBgABKAQAAAQGIAU8BiwBFAQIABAGKAVgBhQA8AQAACQGOAWcBhAAtAQAADgGSAXUBbQAfAQAAEwGaAYIBYwASAQAAGAGiAY8BbgAGAQAAHQGoAZwBegD5AAAAIgGtAacBhgDvAAAAJwGvAbIBfwDkAAAALAGuAbMBYQDjAAAAMQGwAbUBQwDhAAAANgGyAbcBJwDgAAAAOwG5AbkBCQDfAAAAQAHEAbkBFADhAAAARQHPAb0BMADgAAAASgHcAcUBSADcAAAATwHnAc4BSQDYAAAAUAHpAdABSQDXAAIAVAHxAdgBSgDUAAAAWQH6AeIBZgDPAAAAXgH4Ad8BhADRAAAAYwH5AeUBogDNAAAAaAH5AecBwADKAAAAbQH3AeoB3QDHAAAAbgH3AeoB4wDHAAIAcgHuAfMB7wC7AAAAdwHjAf0B3QCsAAAAfAHgAQQCvwClAAAAgQHgAQQCogClAAAAhgHgARECtACZAAAAiwHcARoC0QCQAAAAkAHUAScC0QCBAAAAlQHNATQCzAByAAAAmgHGAT8C4wBlAAAAnwHBAUICAgFgAAAApAHBAUICIAFgAAAAqQG0AUQCPAFYAAAArgGlAUQCNwFTAAAAswGWAUQCNgFRAAAAuAGHAUQCJAFQAAAAvQGEAUUCCAFQAAAAwgGAAUoC6gBMAAAAwwF+AUwC5ABKAAIAxwF3AVYCzABDAAAAzAFzAWQCsAA4AAAA0QFxAXMCkgAtAAAA1gF0AYECgAAhAAAA2wFyAX8CYwAkAAAA4AF7AYcCWAAZAAAA5QGBAYwCPwAQAAAA6QGLAZMCKAAGAAUA6gGOAZQCIgADAAEA7wGcAZcCBAALAAEA9AGiAZcC6P8RAAEA+QGXAZwCy/8KAAUA/gGSAaACrv8MAAAAAwKQAaICkP8OAAEACAKRAZ8Ccf8KAAUADQKQAZgCVP8DAAUADgKPAZUCVP8BAAEA","rB":"LQBGAEUBAQBNAHsAWwEBAI4AzwBQAQEAnwDrACoBAQABAYgBTwEBAFAB6QHQAQEAbgH3AeoBAQDDAX4BTAIBAOkBiwGTAgAA+QGXAZwCAAAIApEBnwIAAA0CkAGYAgAA"}},"gridRle":"252,1,2,15,2,1,2,113,2,15,2,13,2,19,2,1,2,13,22,1,2,1,23,1,2,1,2,1,29,1,2,1,2,1,2,1,2,13,2,1,23,1,27,1,22,02,22,13,2,1,2,1,2,115,2,1,2,1,2,13,2,13,2,13,2,15,2,1,0,1,26,1,2,1,23,13,29,1,23,1,2,13,23,1,23,1,2,1,22,12,2,03,22,15,2,13,2,13,2,13,2,13,2,1,2,13,2,1,2,1,2,17,2,1,2,13,2,1,0,1,22,1,23,1,23,1,2,1,23,1,2,1,23,13,2,12,22,1,2,1,2,1,27,1,2,1,2,1,2,03,22,1,2,15,2,1,2,13,2,1,2,17,2,13,2,1,2,1,2,1,2,17,2,1,2,13,0,1,22,1,25,1,2,1,23,1,2,1,25,13,2,1,2,1,2,1,2,1,2,1,29,1,23,1,2,0,22,13,2,13,2,15,2,19,2,1,2,15,2,1,2,15,2,1,2,1,2,1,2,13,24,1,2,1,29,1,2,1,27,1,2,13,23,1,2,1,2,1,25,1,24,12,22,13,2,1,2,19,2,15,2,13,2,15,2,1,2,15,2,15,2,1,2,1,22,1,23,13,27,1,23,13,2,1,2,1,23,1,23,1,25,1,2,1,23,1,2,02,1,22,13,2,13,2,19,2,13,2,1,2,1,2,13,2,15,2,1,2,15,2,1,2,1,0,1,22,1,2,1,2,1,2,1,2,1,2,13,23,1,2,1,2,15,2,1,2,1,2,15,27,13,2,0,24,1,2,1,2,1,2,13,2,13,2,1,2,13,2,15,2,1,2,19,2,1,2,15,2,1,2,1,22,1,2,1,27,1,2,1,2,1,23,12,2,14,2,1,2,14,2,13,26,13,2,0,2,1,22,1,2,15,2,13,2,1,2,17,2,1,2,1,2,115,2,1,2,1,2,1,2,1,22,1,25,1,2,1,23,1,2,1,23,12,22,1,2,1,23,12,2,15,23,1,26,1,2,1,22,1,2,1,2,1,2,13,2,1,2,1,2,13,2,13,2,1,2,1,2,111,2,15,2,1,2,1,2,1,22,1,2,1,2,1,25,1,2,1,25,1,2,1,2,1,2,13,23,1,2,1,2,1,2,1,2,1,29,1,22,1,2,1,2,1,2,15,2,17,2,1,2,1,2,15,2,1,2,13,2,1,2,13,2,13,2,13,22,1,2,1,217,13,24,1,22,1,25,1,23,1,2,1,28,1,2,115,2,13,2,13,2,19,2,1,2,1,2,1,2,15,2,1,22,1,23,1,25,1,23,1,2,0,2,1,25,1,2,12,24,1,25,1,2,1,23,1,2,1,24,13,2,1,2,13,2,1,2,13,2,1,2,17,2,13,2,17,2,1,2,1,2,13,2,1,2,1,24,1,23,13,23,1,23,0,26,1,22,1,2,13,2,13,2,1,2,1,2,1,2,1,2,1,2,1,24,1,2,111,2,1,0,1,2,17,2,17,2,1,2,15,2,1,2,1,2,13,22,1,26,12,25,0,27,1,2,1,2,15,2,1,2,1,27,1,2,1,23,1,22,1,2,13,2,17,2,1,2,17,2,17,2,13,2,17,2,15,22,1,2,13,2,1,2,1,25,0,2,13,2,1,25,1,22,12,25,1,211,1,22,1,2,1,2,13,2,13,2,13,2,13,2,1,2,13,2,1,2,15,2,13,2,17,2,13,22,1,2,1,27,13,25,1,23,1,2,1,2,1,27,1,23,14,22,1,2,1,24,13,2,113,2,15,2,1,2,17,2,1,2,1,2,17,2,13,22,1,25,1,2,1,23,13,2,1,2,12,24,1,27,1,2,1,2,1,2,1,2,1,27,1,22,1,2,1,2,13,2,1,2,15,2,1,2,15,2,15,2,13,2,1,2,1,2,13,2,15,2,1,22,1,2,1,2,12,22,1,2,1,23,13,2,1,2,1,2,14,22,1,2,12,22,1,2,1,2,13,2,1,23,1,2,1,22,1,2,1,2,15,2,1,2,15,2,1,2,19,2,15,2,1,2,15,2,1,2,13,22,1,2,1,2,13,25,15,2,12,22,14,210,1,2,1,25,1,26,1,2,1,2,17,2,1,2,1,2,1,2,15,2,1,2,113,2,19,22,1,2,1,2,12,26,1,2,1,2,1,23,13,2,1,2,1,24,12,22,1,22,1,2,1,27,1,22,1,2,111,2,13,2,15,2,1,2,19,2,15,2,15,2,1,22,1,2,1,24,14,23,1,2,1,2,1,2,1,23,1,25,1,2,1,2,1,2,1,2,13,23,1,23,1,22,1,2,13,2,15,2,13,2,13,2,1,2,13,2,13,2,1,2,1,2,1,2,17,2,1,2,13,22,1,23,1,2,1,22,12,2,1,27,1,2,1,23,13,2,1,2,1,23,1,2,15,2,13,24,13,2,1,2,1,2,111,2,13,2,15,2,1,2,15,2,13,2,1,2,13,2,1,24,13,2,1,2,1,2,1,2,1,23,1,27,1,2,1,23,1,27,1,2,1,23,15,22,1,2,15,2,1,2,13,2,1,2,1,2,15,2,1,2,1,2,17,2,13,2,1,2,1,2,15,22,1,27,1,23,1,2,1,2,1,2,1,23,13,2,1,2,1,23,1,2,1,2,1,23,1,23,15,22,115,2,15,2,13,2,17,2,13,2,1,2,1,2,1,2,1,2,13,252"}];
+
+// Decode RLE grid and base64 Int16 trajectory arrays once at boot
+function decodeRle(rle) {
+  let out = '';
+  for (const tok of rle.split(',')) {
+    out += tok.length === 1 ? tok : tok[0].repeat(parseInt(tok.slice(1), 10));
+  }
+  return out;
+}
+
+function decodeI16(b64) {
+  if (!b64) return new Int16Array(0);
+  const bin = atob(b64);
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Int16Array(u8.buffer);
+}
+
+const PROFS = ['neon', 'neon_v2', 'neon_v3', 'neon_v4'];
+const PROF_LABELS = { neon: 'neon (v1)', neon_v2: 'neon_v2', neon_v3: 'neon_v3', neon_v4: 'neon_v4 ★' };
+
+const GRIDS = RAW_GRIDS.map(g => {
+  const versions = {};
+  for (const p of PROFS) {
+    const v = g.versions[p];
+    const pArr = decodeI16(v.pB);
+    const plan = [];
+    for (let i = 0; i < pArr.length; i += 2) plan.push([pArr[i] / 100, pArr[i + 1] / 100]);
+
+    const eArr = decodeI16(v.eB);
+    const exec = [];
+    for (let i = 0; i < eArr.length; i += 6) {
+      const flg = eArr[i + 5];
+      exec.push([eArr[i], eArr[i + 1] / 100, eArr[i + 2] / 100, eArr[i + 3] / 100, eArr[i + 4] / 100, flg & 1, flg >> 1]);
+    }
+
+    const rArr = decodeI16(v.rB);
+    const replans = [];
+    for (let i = 0; i < rArr.length; i += 4) replans.push([rArr[i], rArr[i + 1] / 100, rArr[i + 2] / 100, rArr[i + 3]]);
+
+    versions[p] = { ...v, plan, exec, replans };
+  }
+  return { ...g, grid: decodeRle(g.gridRle), versions };
+});
+
+// ==================== VERSION METADATA & STORIES ====================
+const VERSION_INFO = {
+  neon: {
+    tag: 'v1 Baseline',
+    title: 'neon — Scalable Multi-Grid Baseline',
+    verdict: 'Proven 4/4 baseline; pure-Python A* has 1.3–1.6 s peak latency spikes.',
+    colorKey: 'muted',
+    specs: ['plan_eps = 1.08 / replan_eps = 1.18', 'Pure-Python heapq A* + 10 cm clearance', 'RootSIFT photo servo (2.5 cm tol)', 'Optimistic weak-wall verify (1.25 m)'],
+    pros: ['First profile to achieve 4/4 10.0/10 (SPL 1.000) across 21×21..51×51.', 'Clean CHECKIN on all 4 live runs, 0 rejected localizations.'],
+    cons: ['1.33–1.64 s worst-case replan latency spikes on 31×31..51×51.', '54.7 s total live think time (~27 ms/tick mean).', 'Depth-only target matching vulnerable to symmetric rooms.']
+  },
+  neon_v2: {
+    tag: 'v2 ESDF + Steer',
+    title: 'neon_v2 — ESDF Centering & Cross-Track Steering',
+    verdict: 'Important stepping stone proving ESDF centering, but superseded by v3/v4.',
+    colorKey: 'c5',
+    specs: ['Soft ESDF wall centering (clr_pref=13.5cm, w=35)', '8.5 cm safe fallback clearance floor', 'Open-corridor _ct_steer + error-weighted RootSIFT', 'Capped weighted Python A* (replan_eps=1.25)'],
+    pros: ['Proved soft ESDF centering raises safety margin with zero collisions.', 'Error-weighted RootSIFT tightened 31×31 and 51×51 arrivals.'],
+    cons: ['Pure-Python A* still hit 2,287 ms spike on 41×41 and CHECKIN-noplan on 51×51.', 'Greedy _ct_steer added +69 total ticks (2,077) and highest think time (65.9 s).']
+  },
+  neon_v3: {
+    tag: 'v3 C99 + DVO',
+    title: 'neon_v3 — Compiled C99 Exact A* & Direct Photometric Servo',
+    verdict: 'Major algorithmic breakthrough (30–50 ms exact A*, 0.59 cm avg arrival); rough edges in docking & perception.',
+    colorKey: 'c1',
+    specs: ['Compiled C99 A* & string pull (libastar_c.so, 35× faster)', 'Exact eps = 1.00 optimal continuous plans', 'Direct SE(2) Photometric Goal Servo (dz = +0.048 m)', 'Early-fork 1.85 m wall verification'],
+    pros: ['Peak latency plummeted 7.5× (2,287 ms → 303 ms) with exact optimal routes.', 'Ultra-tight live arrivals: 0.44–0.80 cm (0.51 cm / 0.08° on 51×51!).', 'Early-fork 1.85 m caught 31×31 wall (8,27) 77 ticks earlier (580 ticks).'],
+    cons: ['aim_yaw_tol = 0.024 < TURN/2 (0.030 rad) created unreachable heading dead zones → CHECKIN-noplan on 41×41 & 97.9% CRN.', '7-frame median servo caused 138 approach ticks (96 photo frames) on 51×51.', 'Unvectorized observe.py + track.py still burned 11.4 ms/tick (58.3 s total think).']
+  },
+  neon_v4: {
+    tag: 'v4 Flagship ★',
+    title: 'neon_v4 — Real-Time Vectorized + C99 5 mm Micro-Dock + Kalman + Global Recovery',
+    verdict: 'Production flagship: 3.3× faster live think (17.8 s), 0 CHECKIN-noplan, 100% CRN (48/48), lowest live ticks (1,948).',
+    colorKey: 'c3',
+    specs: ['Vectorized observe.py (0.57ms) + closed-form 2×2 PCA (0.15ms)', 'C99 5 mm tube-free micro_dock_c + reachable yaw floor (0.032 rad)', '3-DOF Kalman Goal Filter + plan-endpoint hysteresis', 'Offline Joint Geometric+Visual Target + Dormant 360° Recovery'],
+    pros: ['3.3× faster live think (58.3 s → 17.8 s, 7–11 ms/tick) and worst peak 190 ms (8.6× below v1).', '48/48 (100%) Paired CRN (-40.7 ticks/ep) and 4/4 Unseen RGB (0.55 cm med, 1.95 s think).', 'Zero CHECKIN-noplan (fixed discrete yaw-lattice bug); 51×51 approach slashed 138 → 58 ticks.', 'Visual room disambiguation (40–276 inliers) + 160 ms kidnap recovery (0.01–0.24 cm).'],
+    cons: ['Aggressive 8.5 mm check-in trades ~3 mm tie-breaker (0.96 cm avg vs v3 0.59 cm) for -80 approach ticks.', 'On 31×31, visual-refined goal shifted route slightly onto unmapped wall (11,26) (+73 ticks vs v3, still SPL 1.000 & 0.67 cm / 0.20°).']
+  }
+};
+
+const GRID_STORIES = {
+  "d86a8f47a756": {
+    badge: "21×21 • 1 tick/frame",
+    challenge: "Original codebase hardcoded a 31×31 (63×63 canvas) grid and fixed spawn coordinates; needed full dynamic sizing and ultra-fast execution.",
+    method: [
+      "Generalized canvas_spec(size) (43×43 canvas) and dynamic start derivation; all 7,202 frames tracked with 100.0% coverage.",
+      "v3 → v4 evolution: offline visual target localization confirmed the goal room with 276 RootSIFT inliers (0.89 cm pre-calibration), cutting optimal plan from 347 → 323 ticks.",
+      "Vectorized perception + C99 micro-docking finished live in 324 ticks (just 1 tick over optimal!) in 2.32 s total think (7.1 ms/tick — 4.9× faster than v3)."
+    ],
+    highlight: "neon_v4: 10.0/10, 324 ticks (25 approach), 1.16 cm, 0.41°, 8.6 cm clearance, 2.32 s total think."
+  },
+  "7334034f4eb3": {
+    badge: "31×31 • Live Wall Verify",
+    challenge: "Two route-blocking walls near the SE loop ((9,28) and (8,27)) had weak exploration LLR (< 150) alongside unexplored wall (11,26).",
+    method: [
+      "Optimistic weak-wall opening plans through low-LLR shortcuts while registering uncertain slots for live depth-ray verification (_verify_walls()).",
+      "v3 raised verify_range to 1.85 m, catching wall (8,27) 77 ticks earlier (580 ticks total). v4 confirmed 59 visual target inliers and verified both (8,27) and (11,26) cleanly mid-run.",
+      "v4 cut live think time 3.1× (16.53 s → 5.41 s, peak 162 ms — 10.1× lower than v1's 1,642 ms) while landing at 0.67 cm / 0.20°."
+    ],
+    highlight: "neon_v4: 10.0/10, 0.67 cm, 0.20° (tightest heading on 31×31!), SPL 1.000, 5.41 s think (max 162 ms)."
+  },
+  "fa948e96c322": {
+    badge: "41×41 • Zero CHECKIN-noplan",
+    challenge: "27,093 exploration frames with wall-scrape spin at traj_1[730]; later in v3, aim_yaw_tol = 0.024 < TURN/2 triggered CHECKIN-noplan on the final tick.",
+    method: [
+      "On-demand scrape VO rescued traj_1 (730 → 8,318 frames, 0.0% bad) + 1,000× faster bounding-box-sliced MapField.",
+      "v3 cut ticks from 490 → 445 via C99 eps=1.00 planning, but hit CHECKIN-noplan due to the unreachable discrete yaw floor (< 0.030 rad).",
+      "v4 fixed the discrete yaw floor (0.032 rad) + added C99 5 mm micro_dock_c + 40-inlier visual target confirmation → clean CHECKIN in 445 ticks and 4.99 s think (2.5× faster than v3, 190 ms peak vs v2's 2,287 ms!)."
+    ],
+    highlight: "neon_v4: 10.0/10, clean CHECKIN in 445 ticks, 1.07 cm, 1.13°, 8.1 cm clearance, 4.99 s think (max 190 ms)."
+  },
+  "70594c50463a": {
+    badge: "51×51 • 5-Tick SLAM + Kalman Dock",
+    challenge: "5-tick/frame capture (~0.15 m / 0.30 rad per frame): full-FOV scrape falsely shortened corridor c=1 by -0.40 m; later v3's 7-frame median churned for 138 approach ticks.",
+    method: [
+      "Auto-detected interval=5, calibrated odom_c5.json, restricted scrape detection to front cone [100:220], and added DVO-SE2 tracking (100% cov, 0% outliers, 2.1× faster).",
+      "v4 confirmed 77 visual target inliers offline, then paired the 3-DOF Kalman goal filter with C99 5 mm micro_dock_c to slash live approach from 138 → 58 ticks (-80 ticks!) and photo frames from 96 → 32.",
+      "Live total think dropped 3.5× (17.94 s → 5.06 s, peak 174 ms) while raising route clearance to 8.9 cm."
+    ],
+    highlight: "neon_v4: 10.0/10, 526 ticks (-68 vs v3!), 0.93 cm, 0.64°, 8.9 cm clearance, 5.06 s think (max 174 ms)."
+  }
+};
+
+// Offline gauntlet verified datasets
+const CRN_DATA = [
+  { label: '21×21', v3Ticks: 395.4, v4Ticks: 355.2, v3Rate: 100.0, v4Rate: 100.0, v3Dist: 1.16, v4Dist: 1.04 },
+  { label: '31×31', v3Ticks: 620.8, v4Ticks: 584.3, v3Rate: 91.7,  v4Rate: 100.0, v3Dist: 0.78, v4Dist: 0.96 },
+  { label: '41×41', v3Ticks: 500.1, v4Ticks: 457.3, v3Rate: 100.0, v4Rate: 100.0, v3Dist: 1.33, v4Dist: 1.01 },
+  { label: '51×51', v3Ticks: 628.5, v4Ticks: 585.2, v3Rate: 100.0, v4Rate: 100.0, v3Dist: 1.36, v4Dist: 1.08 }
+];
+
+const RGB_GAUNTLET = [
+  { label: '21 (s101)', v3Ticks: 498, v4Ticks: 502, v3Dist: 0.69, v4Dist: 0.90, v3Think: 1.05, v4Think: 1.37, v3Ph: 26,  v4Ph: 28 },
+  { label: '31 (s202)', v3Ticks: 548, v4Ticks: 545, v3Dist: 0.85, v4Dist: 0.50, v3Think: 1.91, v4Think: 1.70, v3Ph: 51,  v4Ph: 49 },
+  { label: '41 (s303)', v3Ticks: 692, v4Ticks: 586, v3Dist: 0.39, v4Dist: 0.41, v3Think: 3.59, v4Think: 2.39, v3Ph: 124, v4Ph: 32 },
+  { label: '51 (s404)', v3Ticks: 843, v4Ticks: 843, v3Dist: 0.79, v4Dist: 0.61, v3Think: 2.49, v4Think: 2.36, v3Ph: 39,  v4Ph: 36 }
+];
+
+// ==================== 6 INTERACTIVE CONCEPT & UPGRADE LABS ====================
+const STAGES = [
+  {
+    num: "01", short: "Vectorized Depth", title: "Stage 1: Vectorized Monocular Wall-Edge → 2D LiDAR", file: "observe.py, track.py",
+    labTitle: "Interactive Lab: Pinhole Wall-Edge → Metric 2D Scan (0.57 ms)",
+    labSub: "Drag wall distance & yaw to see how calibrated wall heights convert RGB columns into metric range rays.",
+    desc: `<p>Every wall has constant physical height relative to the floor and sky (<code>320×240</code>, <code>f = 92 px</code>). <code>observe.py</code> extracts ceiling &amp; floor boundaries to synthesize a texture-invariant 320-ray 2D laser scan.</p>
+           <p><strong>v4 7.1× Acceleration (bit-exact):</strong> Fixed hidden <code>float64</code> upcasting in <code>floor_mask()</code>, sliced sky/floor scanning to the horizon halves (<code>0..122</code> / <code>117..239</code>), and replaced <code>track.py:_orient()</code>'s 300-iter Python PCA loop with closed-form vectorized 2×2 eigendecomposition.</p>
+           <p class="text-[var(--muted-foreground)]">Verified over 100 real 51×51 frames: <code>O.extract</code> <strong>4.65 → 0.57 ms (8.2×)</strong>, <code>_orient</code> <strong>5.87 → 0.15 ms (40.3×)</strong>, total perception+EKF <strong>11.38 → 1.60 ms/tick</strong> with <code>0.00e+00</code> depth diff.</p>`
+  },
+  {
+    num: "02", short: "SLAM + DVO + PGO", title: "Stage 2: Front-Cone Scrape Gating, DVO-SE2 & GNC-DCS PGO", file: "build_map.py, vo_v2.py, pgo.py",
+    labTitle: "Interactive Lab: Why Full-FOV Scrape Shortened 51×51 Corridor c=1",
+    labSub: "Slide lateral corridor offset & front obstacle distance to compare Old (full FOV) vs Fixed (front cone [100:220]).",
+    desc: `<p>Multi-pass lattice SLAM tracks exploration runs against the <code>0.40 m</code> wall lattice and a 1,000× accelerated bounding-box-sliced <code>MapField</code>.</p>
+           <p><strong>51×51 Breakthrough:</strong> Restricting wall-scrape detection to the front cone <code>[100:220]</code> stopped false clamps while hugging parallel side walls, restoring exact corridor length (98.9% coverage).</p>
+           <p><strong>v3/v4 SLAM Upgrades:</strong> Wired 2-level Huber Gauss-Newton <strong>DVO-SE2</strong> (<code>vo_v2.py</code>: <strong>100% cov, 0% outliers, 0.56 cm, 5.8 ms</strong>, 2.1× faster tracking) and vectorized <strong>GNC-DCS Pose-Graph Optimization</strong> (<code>pgo.py</code>: 78.1 → 11.2 cm in 29.2 ms, bogus LC weight 0.0).</p>`
+  },
+  {
+    num: "03", short: "Joint Vis-Geo Goal", title: "Stage 3: Joint Geometric + Visual Target Localization", file: "target.py",
+    labTitle: "Interactive Lab: 4-View 360° Depth Alignment + Visual Keyframe Confirmation",
+    labSub: "Rotate the candidate heading θ to align the 4-view target.jpg depth signature with the map raycast.",
+    desc: `<p><strong>Geometric Pass:</strong> Stitches the 4 views of <code>target.jpg</code> (0°, 90°, 180°, 270°) into a 360° metric range signature and sweeps coarse <code>nb=720</code> → fine <code>nb=2880</code> across all open cells.</p>
+           <p><strong>v4 Joint Visual Disambiguation (<code>localize_visual</code>):</strong> Matches nearby exploration keyframes from <code>gridnav-map.npz</code> against all 4 target views via RootSIFT to kill look-alike symmetric room aliasing and pre-calibrate the sub-cm goal pose offline before tick 0.</p>
+           <p class="text-[var(--muted-foreground)]">Confirmed across all 4 live maps: <strong>276 inliers</strong> (21×21), <strong>59</strong> (31×31), <strong>40</strong> (41×41), <strong>77</strong> (51×51) with 0.37–1.00 cm offline pre-calibration.</p>`
+  },
+  {
+    num: "04", short: "C99 ESDF Planner", title: "Stage 4: Compiled C99 Exact eps=1.00 ESDF Planner", file: "astar_c.c, planner.py",
+    labTitle: "Interactive Lab: Curved FWD+TURN Arcs vs Manhattan Stop-and-Turn",
+    labSub: "Toggle planner modes and clearance envelope to see why curved continuous actions consistently hit SPL = 1.000.",
+    desc: `<p>Instead of Manhattan stop-and-turn paths, <code>astar_c.c</code> (<code>libastar_c.so</code>) runs compiled C99 A* (dynamic open-addressing hash map + contiguous node pool + binary min-heap) over continuous <code>(x, y, θ)</code> with exact simultaneous <code>FWD+TURN</code> bitmasks.</p>
+           <p><strong>v3/v4 Leap:</strong> <strong>28–35× faster</strong> than Python (<code>1,648 ms → 27–52 ms</code>), unlocking exact <strong><code>eps = 1.00</code> optimal routes</strong> with soft ESDF wall-centering (<code>clr_pref = 13.5 cm</code>, <code>w = 35</code>) and an 8.5 cm fallback clearance floor.</p>`
+  },
+  {
+    num: "05", short: "v4 Control + Recov", title: "Stage 5: Closed-Loop neon_v4 Agent & Dormant Global Recovery", file: "agent.py",
+    labTitle: "Interactive Lab: Per-Tick Decision Tree (Kalman Servo & Kidnap Recovery)",
+    labSub: "Adjust distance-to-goal, deviation, wall contact, or trigger a kidnapped-robot fault to see which module fires.",
+    desc: `<p>Every healthy tick runs in <strong>7–11 ms live</strong> (<code>1.60 ms</code> local compute): predict → vectorized EKF update → early-fork <code>1.85 m</code> wall verify → control.</p>
+           <p><strong>Kalman DVO/RootSIFT Servo:</strong> Inside <code>0.40 m</code>, fuses live DVO-SE2 (<code>dz = +0.048 m</code>) and RootSIFT by inverse variance with plan-endpoint hysteresis and C99 5 mm <code>micro_dock_c</code> — slashing 51×51 approach ticks from <strong>138 → 58</strong>.</p>
+           <p><strong>Dormant Global Recovery:</strong> Zero overhead when healthy; after 3+ rejected ticks, runs 360° lattice + range-profile + raycast verification to snap back from severe slips/spins in <code>~160 ms</code> to <code>&lt; 0.25 cm</code>.</p>`
+  },
+  {
+    num: "06", short: "Yaw Lattice & Dock", title: "Stage 6: Discrete Yaw Lattice (TURN=0.06) & 5 mm Micro-Docking", file: "astar_c.c, planner.py",
+    labTitle: "Interactive Lab: Why aim_yaw_tol < 0.030 Caused v3's CHECKIN-noplan",
+    labSub: "Slide aim_yaw_tol and initial heading offset θ₀ to see reachable discrete heading states (θ₀ + n·0.06 rad) vs dead zones.",
+    desc: `<p>The simulator turns in discrete quanta of <strong><code>TURN = 0.06 rad</code></strong> (3.44°). From any initial heading <code>θ₀</code>, every action sequence of any length only ever visits headings <code>θ₀ + n · 0.06</code>.</p>
+           <p><strong>The Bug in v3:</strong> Setting <code>aim_yaw_tol = 0.024 &lt; TURN/2 = 0.030 rad</code> left a <strong>20%–27% unreachable dead zone</strong>! When the target yaw fell in that gap, A* expanded 80,000+ nodes searching for an impossible state → <code>CHECKIN-noplan</code> on 41×41.</p>
+           <p><strong>The v4 Fix:</strong> Enforced reachable floor <code>aim_yaw_tol = 0.032 rad</code> (1.83°, still 2.2× tighter than the 4° rubric!) + C99 5 mm tube-free <code>micro_dock_c</code> → <strong>0.06 ms / 60 nodes / 1.87 mm</strong> (776× faster) and <strong>0 CHECKIN-noplan</strong>.</p>`
+  }
+];
+
+// ==================== APP STATE ====================
+let activeTab = 'grids';
+let activeGridIdx = 3;      // Start on flagship 51x51 (user can switch 21/31/41/51)
+let activeProfile = 'neon_v4';
+let activeEvoVer = 'neon_v4';
+let activeEvoMetric = 'thinkS';
+let activeMatrixFilter = 'all';
+let execStep = 0;
+let playing = false;
+let playSpeed = 1;
+let animHandle = null;
+let lastAnimTs = 0;
+let activeStage = 5;        // Default lab to new Stage 6 or Stage 0? Let's start on Stage 0!
+activeStage = 0;
+
+const labState = {
+  s0Dist: 0.95, s0Yaw: 0.0,
+  s1Lat: 0.055, s1Front: 1.10,
+  s2YawDeg: 42,
+  s3Mode: 'curved', s3Clr: 10,
+  s4Dg: 0.30, s4Dev: 0.04, s4Blind: false, s4Kidnap: false,
+  s5Tol: 0.024, s5Off: 0.030
+};
+
+// ==================== THEME & CANVAS HELPERS ====================
+function getThemeColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (k) => cs.getPropertyValue(k).trim();
+  const isLight = document.documentElement.classList.contains('light');
+  return {
+    bg: v('--background') || (isLight ? '#ffffff' : '#0f172a'),
+    content: v('--content') || (isLight ? '#f8fafc' : '#111827'),
+    card: v('--card') || (isLight ? '#ffffff' : '#1e293b'),
+    border: v('--border') || (isLight ? '#cbd5e1' : '#334155'),
+    fg: v('--foreground') || (isLight ? '#0f172a' : '#f8fafc'),
+    muted: v('--muted-foreground') || (isLight ? '#64748b' : '#94a3b8'),
+    primary: v('--primary') || '#3b82f6',
+    success: v('--success') || '#22c55e',
+    warning: v('--warning') || '#f59e0b',
+    error: v('--error') || '#ef4444',
+    c1: v('--chart-1') || '#38bdf8',
+    c2: v('--chart-2') || '#f97316',
+    c3: v('--chart-3') || '#22c55e',
+    c4: v('--chart-4') || '#a855f7',
+    c5: v('--chart-5') || '#f59e0b',
+    wall: isLight ? '#1e293b' : '#0f172a',
+    free: isLight ? '#f1f5f9' : '#e2e8f0',
+    unknown: isLight ? '#94a3b8' : '#334155',
+    isLight
+  };
+}
+
+function sizeCanvas(canvas) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(100, Math.round(rect.width));
+  const h = Math.max(100, Math.round(rect.height));
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+function profColor(p, T) {
+  return p === 'neon' ? T.muted : (p === 'neon_v2' ? T.c5 : (p === 'neon_v3' ? T.c1 : T.c3));
+}
+
+// ==================== TAB SWITCHING ====================
+function switchTab(tab) {
+  activeTab = tab;
+  ['grids', 'versions', 'algos', 'concept', 'bench'].forEach(t => {
+    document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+    document.getElementById(`tab-${t}`).setAttribute('aria-selected', String(t === tab));
+  });
+  if (tab !== 'grids' && playing) togglePlay();
+  requestAnimationFrame(drawAll);
+}
+
+// ==================== TAB 1: LIVE GRID REPLAY + VERSION SWITCHER ====================
+function renderGridPills() {
+  document.getElementById('grid-pills').innerHTML = GRIDS.map((g, i) => {
+    const v = g.versions[activeProfile];
+    return `
+      <button class="grid-pill text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] cursor-pointer transition hover:border-[var(--primary)]"
+              aria-pressed="${i === activeGridIdx}" onclick="selectGrid(${i})">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-sm">${g.label} <span class="font-normal opacity-80">${g.name}</span></span>
+          <span class="text-xs font-mono font-semibold opacity-90">10/10</span>
+        </div>
+        <div class="text-xs opacity-75 mt-1 font-mono">${v.distCm}cm • ${v.headDeg}° • ${v.onlineTicks}t • ${v.thinkS}s</div>
+      </button>
+    `;
+  }).join('');
+}
+
+function renderVersionPills() {
+  document.getElementById('ver-pills').innerHTML = PROFS.map(p => `
+    <button class="ver-pill px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer transition"
+            aria-pressed="${p === activeProfile}" onclick="selectProfile('${p}')">${PROF_LABELS[p]}</button>
+  `).join('');
+}
+
+function selectProfile(prof) {
+  activeProfile = prof;
+  // Auto-pick a sensible ghost comparison if ghost == activeProfile
+  const sel = document.getElementById('sel-ghost');
+  if (sel && sel.value === prof) sel.value = (prof === 'neon_v4' ? 'neon_v3' : 'neon_v4');
+  selectGrid(activeGridIdx);
+}
+
+function jumpToReplay(gridIdx, prof) {
+  activeProfile = prof;
+  activeGridIdx = gridIdx;
+  const sel = document.getElementById('sel-ghost');
+  if (sel && sel.value === prof) sel.value = (prof === 'neon_v4' ? 'neon_v3' : 'neon_v4');
+  switchTab('grids');
+  selectGrid(gridIdx);
+}
+
+function selectGrid(idx) {
+  activeGridIdx = idx;
+  if (playing) togglePlay();
+  const g = GRIDS[idx];
+  const v = g.versions[activeProfile];
+  execStep = v.exec.length - 1;
+  renderGridPills();
+  renderVersionPills();
+
+  const slider = document.getElementById('tick-slider');
+  slider.max = Math.max(0, v.exec.length - 1);
+  slider.value = execStep;
+  document.getElementById('scrub-max').textContent = `${v.onlineTicks} ticks`;
+  document.getElementById('canvas-title').textContent = `${g.label} ${g.name} — ${PROF_LABELS[activeProfile]}`;
+  document.getElementById('canvas-sub').textContent = `Capture: ${g.interval}t/f • ${g.trajDesc} • Goal [${v.goalCell[0]}, ${v.goalCell[1]}]`;
+
+  document.getElementById('meta-prof-badge').textContent = activeProfile;
+  document.getElementById('meta-session').textContent = `sess ${v.session.slice(0, 12)} (att #${v.attempts})`;
+  document.getElementById('kpi-dist').textContent = `${v.distCm} cm`;
+  document.getElementById('kpi-head').textContent = `${v.headDeg}° heading`;
+  document.getElementById('kpi-ticks').textContent = `${v.onlineTicks} / ${g.refTicks} ref`;
+  const finEl = document.getElementById('kpi-fin');
+  finEl.textContent = v.finalAction;
+  finEl.style.color = v.finalAction === 'CHECKIN' ? 'var(--success)' : 'var(--warning)';
+  document.getElementById('hud-cov').textContent = `${g.cov.toFixed(1)}%`;
+
+  const dets = [
+    ['Plan / Approach', `${v.planTicks}t / ${v.apprTicks}t`],
+    ['Think (Mean)', `${v.thinkS}s (${v.meanMs}ms)`],
+    ['Latency p95 / max', `${v.p95Ms} / ${v.maxMs}ms`],
+    ['Min Clearance', `${v.minClrCm} cm (appr ${v.minClrApprCm})`],
+    ['Replans / Photo', `${v.nReplans} (${v.nRepairs}r) / ${v.nPhoto} ph`],
+    ['Goal Shift / Vis', v.visInl ? `${v.gshiftCm}cm (${v.visInl} inl)` : `${v.gshiftCm}cm (depth)`]
+  ];
+  document.getElementById('kpi-details').innerHTML = dets.map(([k, val]) => `
+    <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2">
+      <span class="text-[var(--muted-foreground)]">${k}</span>
+      <span class="font-mono font-semibold tabular-nums">${val}</span>
+    </div>
+  `).join('');
+
+  // Compact 4-version strip for this grid
+  document.getElementById('grid-ver-strip').innerHTML = PROFS.map(p => {
+    const pv = g.versions[p];
+    const active = p === activeProfile;
+    return `
+      <button onclick="selectProfile('${p}')" class="w-full text-left px-2.5 py-1.5 rounded-lg border text-xs font-mono flex items-center justify-between gap-2 cursor-pointer transition ${active ? 'border-[var(--primary)] bg-[var(--content)] font-semibold' : 'border-[var(--card-border)] bg-transparent opacity-80 hover:opacity-100'}">
+        <span class="w-20">${PROF_LABELS[p]}</span>
+        <span>${pv.distCm}cm/${pv.headDeg}°</span>
+        <span>${pv.onlineTicks}t(${pv.apprTicks}a)</span>
+        <span class="${p==='neon_v4'?'text-[var(--success)] font-bold':''}">${pv.thinkS}s</span>
+        <span class="${pv.finalAction==='CHECKIN'?'text-[var(--success)]':'text-[var(--warning)]'}">${pv.maxMs}ms</span>
+      </button>
+    `;
+  }).join('');
+
+  const st = GRID_STORIES[g.id];
+  document.getElementById('method-badge').textContent = st.badge;
+  document.getElementById('method-body').innerHTML = `
+    <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)]">
+      <div class="text-xs font-semibold text-[var(--warning)] uppercase tracking-wide mb-1">Key Challenge</div>
+      <p class="m-0">${st.challenge}</p>
+    </div>
+    <div class="space-y-1.5">
+      <div class="text-xs font-semibold text-[var(--primary)] uppercase tracking-wide">Evolution Across Versions</div>
+      <ul class="list-disc pl-4 space-y-1.5 m-0 text-[var(--foreground)]">
+        ${st.method.map(m => `<li>${m}</li>`).join('')}
+      </ul>
+    </div>
+    <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)]">
+      <div class="text-xs font-semibold text-[var(--success)] uppercase tracking-wide mb-1">Flagship Result</div>
+      <p class="m-0">${st.highlight}</p>
+    </div>
+  `;
+
+  drawMaze();
+}
+
+function togglePlay() {
+  playing = !playing;
+  document.getElementById('btn-play').textContent = playing ? 'Pause' : 'Play';
+  const v = GRIDS[activeGridIdx].versions[activeProfile];
+  if (playing && execStep >= v.exec.length - 1) execStep = 0;
+  if (playing) {
+    lastAnimTs = performance.now();
+    animHandle = requestAnimationFrame(stepAnim);
+  } else if (animHandle) {
+    cancelAnimationFrame(animHandle);
+    animHandle = null;
+  }
+}
+
+function resetReplay() {
+  if (playing) togglePlay();
+  execStep = 0;
+  document.getElementById('tick-slider').value = 0;
+  drawMaze();
+}
+
+function cycleSpeed() {
+  playSpeed = playSpeed === 1 ? 2 : (playSpeed === 2 ? 4 : 1);
+  document.getElementById('btn-speed').textContent = `${playSpeed}×`;
+}
+
+function onScrub(val) {
+  if (playing) togglePlay();
+  execStep = parseInt(val, 10);
+  drawMaze();
+}
+
+function stepAnim(ts) {
+  if (!playing) return;
+  const dt = ts - lastAnimTs;
+  const stepMs = 42 / playSpeed;
+  if (dt >= stepMs) {
+    lastAnimTs = ts;
+    const v = GRIDS[activeGridIdx].versions[activeProfile];
+    execStep = Math.min(v.exec.length - 1, execStep + 1);
+    document.getElementById('tick-slider').value = execStep;
+    drawMaze();
+    if (execStep >= v.exec.length - 1) { togglePlay(); return; }
+  }
+  animHandle = requestAnimationFrame(stepAnim);
+}
+
+function castRay(g, x0, y0, ang, maxD = 2.0) {
+  const n = g.size;
+  const dx = Math.cos(ang), dy = Math.sin(ang);
+  for (let d = 0.03; d <= maxD; d += 0.025) {
+    const col = Math.floor((x0 + dx * d + 0.1) / 0.2);
+    const row = Math.floor((y0 + dy * d + 0.1) / 0.2);
+    if (row < 0 || row >= n || col < 0 || col >= n) return d;
+    if (g.grid[row * n + col] === '2') return d;
+  }
+  return maxD;
+}
+
+function drawMaze() {
+  const canvas = document.getElementById('maze-canvas');
+  if (!canvas || activeTab !== 'grids') return;
+  const { ctx, w, h } = sizeCanvas(canvas);
+  const T = getThemeColors();
+  const g = GRIDS[activeGridIdx];
+  const v = g.versions[activeProfile];
+  const n = g.size;
+
+  ctx.fillStyle = T.content;
+  ctx.fillRect(0, 0, w, h);
+
+  const pad = 16;
+  const side = Math.min(w, h) - 2 * pad;
+  const ox = (w - side) / 2, oy = (h - side) / 2;
+  const cellPx = side / n;
+  const w2c = (x, y) => [ox + ((x + 0.1) / (n * 0.2)) * side, oy + side - ((y + 0.1) / (n * 0.2)) * side];
+
+  // 1. Occupancy grid
+  for (let r = 0; r < n; r++) {
+    const py = oy + side - (r + 1) * cellPx;
+    for (let c = 0; c < n; c++) {
+      const ch = g.grid[r * n + c];
+      ctx.fillStyle = ch === '2' ? T.wall : (ch === '1' ? T.free : T.unknown);
+      ctx.fillRect(ox + c * cellPx, py, cellPx + 0.5, cellPx + 0.5);
+    }
+  }
+
+  // Live-verified walls on 31x31
+  if (g.verifiedWalls && g.verifiedWalls.length) {
+    ctx.fillStyle = T.warning;
+    for (const [vr, vc] of g.verifiedWalls) {
+      const py = oy + side - (vr + 1) * cellPx;
+      ctx.fillRect(ox + vc * cellPx + 1, py + 1, Math.max(2, cellPx - 2), Math.max(2, cellPx - 2));
+    }
+  }
+
+  // 2. Servo 0.40 m ring
+  if (document.getElementById('chk-servo').checked) {
+    const [gx, gy] = w2c(v.goal[0], v.goal[1]);
+    const rad = (0.40 / (n * 0.2)) * side;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(gx, gy, rad, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.14; ctx.fillStyle = T.error; ctx.fill();
+    ctx.globalAlpha = 0.9; ctx.setLineDash([4, 4]); ctx.strokeStyle = T.error; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.restore();
+  }
+
+  // 2b. Optional ghost comparison version trajectory
+  const ghostProf = document.getElementById('sel-ghost').value;
+  if (ghostProf !== 'none' && ghostProf !== activeProfile && g.versions[ghostProf]) {
+    const gv = g.versions[ghostProf];
+    ctx.save();
+    ctx.beginPath();
+    ctx.globalAlpha = 0.48;
+    ctx.strokeStyle = T.c4;
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([3, 3]);
+    gv.exec.forEach((pt, i) => {
+      const [px, py] = w2c(pt[1], pt[2]);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3. Planned path
+  if (document.getElementById('chk-plan').checked && v.plan.length) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = T.c1;
+    ctx.lineWidth = 2.0;
+    v.plan.forEach(([x, y], i) => {
+      const [px, py] = w2c(x, y);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 4. Executed path
+  const cur = v.exec[Math.min(execStep, v.exec.length - 1)];
+  if (document.getElementById('chk-exec').checked) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.strokeStyle = T.c2;
+    ctx.lineWidth = 2.8;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (let i = 0; i <= execStep && i < v.exec.length; i++) {
+      const [px, py] = w2c(v.exec[i][1], v.exec[i][2]);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 5. Replan / repair dots
+  if (document.getElementById('chk-replans').checked) {
+    for (const [rt, rx, ry, isRep] of v.replans) {
+      if (rt > cur[0]) continue;
+      const [px, py] = w2c(rx, ry);
+      ctx.beginPath();
+      ctx.arc(px, py, isRep ? 3.4 : 4.8, 0, Math.PI * 2);
+      ctx.fillStyle = isRep ? T.c4 : T.warning;
+      ctx.fill();
+      ctx.strokeStyle = T.bg; ctx.lineWidth = 1.1; ctx.stroke();
+    }
+  }
+
+  // 6. Live raycast FOV cone
+  const [rx, ry] = w2c(cur[1], cur[2]);
+  if (document.getElementById('chk-rays').checked) {
+    const fov = 1.05, nRays = 29;
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(rx, ry);
+    for (let k = 0; k < nRays; k++) {
+      const a = cur[3] - fov + (2 * fov * k) / (nRays - 1);
+      const d = castRay(g, cur[1], cur[2], a, 2.0);
+      const [ex, ey] = w2c(cur[1] + Math.cos(a) * d, cur[2] + Math.sin(a) * d);
+      ctx.lineTo(ex, ey);
+    }
+    ctx.closePath();
+    ctx.globalAlpha = 0.18; ctx.fillStyle = cur[5] ? T.success : T.primary; ctx.fill();
+    ctx.globalAlpha = 0.55; ctx.strokeStyle = cur[5] ? T.success : T.primary; ctx.lineWidth = 1; ctx.stroke();
+    ctx.restore();
+  }
+
+  // 7. Start & Goal
+  const [sx, sy] = w2c(g.start[0], g.start[1]);
+  const [gx, gy] = w2c(v.goal[0], v.goal[1]);
+  ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+  ctx.fillStyle = T.success; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.beginPath(); ctx.arc(gx, gy, 6.5, 0, Math.PI * 2);
+  ctx.fillStyle = T.error; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.stroke();
+
+  // 8. Robot + heading arrow
+  ctx.save();
+  ctx.translate(rx, ry); ctx.rotate(-cur[3]);
+  ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+  ctx.fillStyle = T.c2; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(1, 0); ctx.lineTo(12, 0);
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.restore();
+
+  // Ghost legend pill inside canvas if active
+  if (ghostProf !== 'none' && ghostProf !== activeProfile) {
+    ctx.fillStyle = T.card;
+    ctx.fillRect(ox + 8, oy + 8, 178, 22);
+    ctx.strokeStyle = T.border; ctx.lineWidth = 1; ctx.strokeRect(ox + 8, oy + 8, 178, 22);
+    ctx.fillStyle = T.c4; ctx.fillRect(ox + 15, oy + 17, 14, 3);
+    ctx.fillStyle = T.fg; ctx.font = '11px monospace';
+    ctx.fillText(`Ghost: ${ghostProf}`, ox + 35, oy + 23);
+  }
+
+  // Update HUD
+  document.getElementById('scrub-label').textContent = `t = ${cur[0]}`;
+  document.getElementById('hud-pose').textContent = `(${cur[1].toFixed(2)}, ${cur[2].toFixed(2)}, ${cur[3].toFixed(2)})`;
+  document.getElementById('hud-dg').textContent = `${cur[4].toFixed(2)} m`;
+  const modeEl = document.getElementById('hud-mode');
+  if (execStep >= v.exec.length - 1) {
+    modeEl.textContent = `${v.finalAction} (10/10)`;
+    modeEl.style.color = v.finalAction === 'CHECKIN' ? T.success : T.warning;
+  } else if (cur[5]) {
+    modeEl.textContent = activeProfile === 'neon_v4' ? 'Kalman DVO + 5mm Dock' : (activeProfile === 'neon_v3' ? 'DVO-SE2 Photo Servo' : 'RootSIFT Photo Servo');
+    modeEl.style.color = T.success;
+  } else if (cur[6] === 2) {
+    modeEl.textContent = activeProfile === 'neon_v4' || activeProfile === 'neon_v3' ? 'C99 Exact Replan' : 'Weighted A* Replan';
+    modeEl.style.color = T.warning;
+  } else if (cur[6] === 1) {
+    modeEl.textContent = activeProfile === 'neon_v4' || activeProfile === 'neon_v3' ? 'C99 Local Repair (<10ms)' : 'Local Repair (<40ms)';
+    modeEl.style.color = T.c4;
+  } else {
+    modeEl.textContent = activeProfile === 'neon_v4' ? '1.6ms EKF Cruise' : 'EKF Cruise + Follow';
+    modeEl.style.color = T.primary;
+  }
+}
+
+// ==================== TAB 2: VERSION EVOLUTION ====================
+function aggTotals(p) {
+  let think = 0, ticks = 0, maxPeak = 0, noplan = 0, distSum = 0;
+  for (const g of GRIDS) {
+    const v = g.versions[p];
+    think += v.thinkS;
+    ticks += v.onlineTicks;
+    maxPeak = Math.max(maxPeak, v.maxMs);
+    if (v.finalAction !== 'CHECKIN') noplan++;
+    distSum += v.distCm;
+  }
+  return { think: +think.toFixed(2), ticks, meanMs: +((think * 1000) / ticks).toFixed(1), maxPeak: Math.round(maxPeak), noplan, avgDist: +(distSum / 4).toFixed(2) };
+}
+
+function renderVersionCards() {
+  document.getElementById('ver-cards').innerHTML = PROFS.map(p => {
+    const info = VERSION_INFO[p];
+    const ag = aggTotals(p);
+    return `
+      <button class="ver-card text-left p-3.5 rounded-xl border border-[var(--border)] bg-[var(--card)] cursor-pointer transition space-y-2"
+              aria-selected="${p === activeEvoVer}" onclick="selectEvoVer('${p}')">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-sm">${PROF_LABELS[p]}</span>
+          <span class="px-2 py-0.5 rounded text-xs font-mono border border-[var(--border)] ${p==='neon_v4'?'text-[var(--success)] font-bold':'text-[var(--muted-foreground)]'}">${info.tag}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-xs font-mono">
+          <div class="bg-[var(--content)] rounded px-2 py-1"><span class="text-[var(--muted-foreground)]">Think:</span> <strong class="${p==='neon_v4'?'text-[var(--success)]':''}">${ag.think}s</strong></div>
+          <div class="bg-[var(--content)] rounded px-2 py-1"><span class="text-[var(--muted-foreground)]">Peak:</span> <strong>${ag.maxPeak}ms</strong></div>
+          <div class="bg-[var(--content)] rounded px-2 py-1"><span class="text-[var(--muted-foreground)]">Ticks:</span> <strong>${ag.ticks}</strong></div>
+          <div class="bg-[var(--content)] rounded px-2 py-1"><span class="text-[var(--muted-foreground)]">Avg d:</span> <strong>${ag.avgDist}cm</strong></div>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  const info = VERSION_INFO[activeEvoVer];
+  const ag = aggTotals(activeEvoVer);
+  document.getElementById('ver-detail-panel').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2">
+      <div>
+        <h2 class="text-base font-bold">${info.title}</h2>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">${info.verdict}</p>
+      </div>
+      <div class="flex items-center gap-2 text-xs font-mono">
+        <span class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--card-border)]">4-Grid Mean: <strong>${ag.meanMs} ms/tick</strong></span>
+        <span class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--card-border)]">noplan: <strong class="${ag.noplan===0?'text-[var(--success)]':'text-[var(--warning)]'}">${ag.noplan}</strong></span>
+        <button onclick="jumpToReplay(3, '${activeEvoVer}')" class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-sans font-semibold cursor-pointer">Replay 51×51 →</button>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+      <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3 space-y-1.5">
+        <div class="font-semibold text-[var(--primary)] uppercase tracking-wide">Key Architecture</div>
+        <ul class="list-disc pl-4 space-y-1 m-0">${info.specs.map(s => `<li>${s}</li>`).join('')}</ul>
+      </div>
+      <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3 space-y-1.5">
+        <div class="font-semibold text-[var(--success)] uppercase tracking-wide">Strengths</div>
+        <ul class="list-disc pl-4 space-y-1 m-0">${info.pros.map(s => `<li>${s}</li>`).join('')}</ul>
+      </div>
+      <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3 space-y-1.5">
+        <div class="font-semibold text-[var(--warning)] uppercase tracking-wide">Honest Tradeoffs</div>
+        <ul class="list-disc pl-4 space-y-1 m-0">${info.cons.map(s => `<li>${s}</li>`).join('')}</ul>
+      </div>
+    </div>
+  `;
+}
+
+function selectEvoVer(p) {
+  activeEvoVer = p;
+  renderVersionCards();
+  drawVersionCharts();
+}
+
+const EVO_METRICS = [
+  { key: 'thinkS',      label: 'Think (s)',    unit: 's',  sub: 'Live total server think time per grid — neon_v4 slashes 2.5–4.9× across every maze.' },
+  { key: 'maxMs',       label: 'Peak (ms)',    unit: 'ms', sub: 'Worst single-tick latency per grid — C99 A* + micro_dock_c caps all 4 grids under 190 ms.' },
+  { key: 'onlineTicks', label: 'Ticks',        unit: 't',  sub: 'Actual navigation ticks executed live — neon_v4 hits 324 on 21×21 and 526 on 51×51 (-68 vs v3).' },
+  { key: 'apprTicks',   label: 'Approach',     unit: 't',  sub: 'Ticks spent in final approach — Kalman filter + 5 mm micro-dock slashes 51×51 from 138 → 58.' },
+  { key: 'distCm',      label: 'Dist (cm)',    unit: 'cm', sub: 'Official arrival distance to goal (5.0 cm ceiling for full 3/3 distance points).' }
+];
+
+function renderEvoMetricPills() {
+  document.getElementById('evo-metric-pills').innerHTML = EVO_METRICS.map(m => `
+    <button class="metric-pill px-2 py-1 rounded text-xs font-mono border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer transition"
+            aria-pressed="${m.key === activeEvoMetric}" onclick="activeEvoMetric='${m.key}';renderEvoMetricPills();drawVersionCharts();">${m.label}</button>
+  `).join('');
+  document.getElementById('evo-metric-sub').textContent = EVO_METRICS.find(m => m.key === activeEvoMetric).sub;
+}
+
+function drawVersionCharts() {
+  if (activeTab !== 'versions') return;
+  const T = getThemeColors();
+
+  // Chart 1: 4-grid live total think (bars) + worst peak latency (line)
+  {
+    const { ctx, w, h } = sizeCanvas(document.getElementById('chart-evo-totals'));
+    ctx.fillStyle = T.card; ctx.fillRect(0, 0, w, h);
+    const padL = 44, padR = 52, padT = 30, padB = 36;
+    const cw = w - padL - padR, ch = h - padT - padB;
+    const ags = PROFS.map(p => ({ p, ...aggTotals(p) }));
+    const maxThink = 75, maxPeak = 2500;
+
+    ctx.font = '11px monospace'; ctx.fillStyle = T.muted;
+    for (let y = 0; y <= 75; y += 25) {
+      const py = padT + ch - (y / maxThink) * ch;
+      ctx.strokeStyle = T.border; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(w - padR, py); ctx.stroke();
+      ctx.fillText(`${y}s`, 6, py + 4);
+    }
+    const gw = cw / PROFS.length;
+    const bw = Math.min(54, gw * 0.48);
+    const pts = [];
+    ags.forEach((a, i) => {
+      const cx = padL + i * gw + gw * 0.5;
+      const bh = (a.think / maxThink) * ch;
+      ctx.fillStyle = profColor(a.p, T);
+      ctx.fillRect(cx - bw / 2, padT + ch - bh, bw, bh);
+      ctx.fillStyle = T.fg; ctx.font = 'bold 11px monospace';
+      ctx.fillText(`${a.think}s`, cx - 18, padT + ch - bh - 5);
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(a.p, cx - 22, h - 12);
+      pts.push([cx, padT + ch - (a.maxPeak / maxPeak) * ch, a.maxPeak]);
+    });
+    // Peak line
+    ctx.beginPath();
+    ctx.strokeStyle = T.error; ctx.lineWidth = 2.4;
+    pts.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    ctx.stroke();
+    pts.forEach(([x, y, pk]) => {
+      ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = T.error; ctx.fill();
+      ctx.fillStyle = T.error; ctx.font = 'bold 11px monospace';
+      ctx.fillText(`${pk}ms`, x + 7, y + 4);
+    });
+    // Legend
+    ctx.fillStyle = T.c3; ctx.fillRect(padL, 8, 10, 10);
+    ctx.fillStyle = T.fg; ctx.font = '11px sans-serif'; ctx.fillText('Total Think (s, left)', padL + 14, 17);
+    ctx.fillStyle = T.error; ctx.fillRect(padL + 145, 11, 14, 3);
+    ctx.fillStyle = T.fg; ctx.fillText('Worst Peak (ms)', padL + 164, 17);
+  }
+
+  // Chart 2: Per-grid 4-version grouped bar chart for activeEvoMetric
+  {
+    const { ctx, w, h } = sizeCanvas(document.getElementById('chart-evo-pergrid'));
+    ctx.fillStyle = T.card; ctx.fillRect(0, 0, w, h);
+    const padL = 48, padR = 14, padT = 30, padB = 36;
+    const cw = w - padL - padR, ch = h - padT - padB;
+    const meta = EVO_METRICS.find(m => m.key === activeEvoMetric);
+    let maxVal = 0;
+    for (const g of GRIDS) for (const p of PROFS) maxVal = Math.max(maxVal, g.versions[p][activeEvoMetric]);
+    maxVal = Math.max(1, maxVal * 1.18);
+
+    ctx.font = '11px monospace'; ctx.fillStyle = T.muted;
+    for (let k = 0; k <= 4; k++) {
+      const yv = (maxVal * k) / 4;
+      const py = padT + ch - (k / 4) * ch;
+      ctx.strokeStyle = T.border; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(w - padR, py); ctx.stroke();
+      ctx.fillText(yv >= 100 ? String(Math.round(yv)) : yv.toFixed(1), 4, py + 4);
+    }
+
+    const gw = cw / GRIDS.length;
+    const bw = Math.min(22, (gw - 16) / 4.4);
+    GRIDS.forEach((g, gi) => {
+      const gx = padL + gi * gw + gw * 0.5;
+      PROFS.forEach((p, pi) => {
+        const val = g.versions[p][activeEvoMetric];
+        const bh = (val / maxVal) * ch;
+        const bx = gx + (pi - 2) * (bw + 2) + 1;
+        ctx.fillStyle = profColor(p, T);
+        ctx.fillRect(bx, padT + ch - bh, bw, bh);
+        if (p === 'neon_v4' || p === 'neon_v3') {
+          ctx.fillStyle = T.fg; ctx.font = '10px monospace';
+          ctx.fillText(val >= 100 ? String(Math.round(val)) : val.toFixed(1), bx - 1, padT + ch - bh - 4);
+        }
+      });
+      ctx.fillStyle = T.fg; ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(g.label, gx - 18, h - 12);
+    });
+    let lx = padL;
+    PROFS.forEach(p => {
+      ctx.fillStyle = profColor(p, T); ctx.fillRect(lx, 8, 10, 10);
+      ctx.fillStyle = T.fg; ctx.font = '11px monospace';
+      ctx.fillText(p, lx + 13, 17);
+      lx += 78;
+    });
+  }
+
+  // Chart 3: Per-Tick & Planner Speedups Horizontal Bar Chart
+  {
+    const { ctx, w, h } = sizeCanvas(document.getElementById('chart-speedups'));
+    ctx.fillStyle = T.card; ctx.fillRect(0, 0, w, h);
+    const rows = [
+      { label: 'O.extract()',     before: 4.65,  after: 0.57, mult: '8.2×' },
+      { label: 'T._orient() PCA', before: 5.87,  after: 0.15, mult: '40.3×' },
+      { label: 'Total Perc+EKF',  before: 11.38, after: 1.60, mult: '7.1×' },
+      { label: 'A* Plan (÷100)',  before: 14.00, after: 0.40, mult: '35× (C99)' },
+      { label: 'Touchup Dock',    before: 46.56, after: 0.06, mult: '776× (v4)' }
+    ];
+    const padL = 112, padR = 76, padT = 22, padB = 14;
+    const cw = w - padL - padR;
+    const rowH = (h - padT - padB) / rows.length;
+    ctx.fillStyle = T.muted; ctx.fillRect(padL, 4, 10, 8);
+    ctx.fillStyle = T.fg; ctx.font = '11px sans-serif'; ctx.fillText('Before (ms)', padL + 14, 12);
+    ctx.fillStyle = T.c3; ctx.fillRect(padL + 105, 4, 10, 8);
+    ctx.fillStyle = T.fg; ctx.fillText('After v4 (ms)', padL + 119, 12);
+
+    rows.forEach((r, i) => {
+      const y = padT + i * rowH + 6;
+      const maxR = Math.max(r.before, 1);
+      const wB = Math.max(3, (r.before / maxR) * cw * 0.85);
+      const wA = Math.max(3, (r.after / maxR) * cw * 0.85);
+      ctx.fillStyle = T.fg; ctx.font = '11px monospace';
+      ctx.fillText(r.label, 4, y + 14);
+      ctx.fillStyle = T.muted; ctx.fillRect(padL, y, wB, 9);
+      ctx.fillStyle = T.c3; ctx.fillRect(padL, y + 11, wA, 9);
+      ctx.fillStyle = T.muted; ctx.font = '10px monospace';
+      ctx.fillText(`${r.before}→${r.after}`, padL + wB + 5, y + 9);
+      ctx.fillStyle = T.success; ctx.font = 'bold 11px monospace';
+      ctx.fillText(r.mult, w - padR + 4, y + 15);
+    });
+  }
+}
+
+// ==================== TAB 3: 6 INTERACTIVE CONCEPT LABS ====================
+function renderStageButtons() {
+  document.getElementById('stage-buttons').innerHTML = STAGES.map((s, i) => `
+    <button class="stage-btn text-left p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] cursor-pointer transition"
+            aria-selected="${i === activeStage}" onclick="selectStage(${i})">
+      <div class="text-xs font-mono text-[var(--primary)] font-bold">STAGE ${s.num}</div>
+      <div class="text-xs font-bold mt-0.5 truncate">${s.short}</div>
+      <div class="text-xs text-[var(--muted-foreground)] font-mono mt-0.5 truncate">${s.file}</div>
+    </button>
+  `).join('');
+}
+
+function selectStage(idx) {
+  activeStage = idx;
+  renderStageButtons();
+  const s = STAGES[idx];
+  document.getElementById('stage-title').textContent = s.title;
+  document.getElementById('stage-file').textContent = s.file;
+  document.getElementById('stage-desc').innerHTML = s.desc;
+  document.getElementById('lab-title').textContent = s.labTitle;
+  document.getElementById('lab-sub').textContent = s.labSub;
+
+  const ctrl = document.getElementById('lab-controls');
+  if (idx === 0) {
+    ctrl.innerHTML = `
+      <label class="flex items-center gap-2">Wall distance <input type="range" min="0.25" max="1.80" step="0.05" value="${labState.s0Dist}" oninput="labState.s0Dist=+this.value;drawLab()" class="accent-[var(--primary)]" /><span id="l0d" class="font-mono w-12">${labState.s0Dist.toFixed(2)}m</span></label>
+      <label class="flex items-center gap-2">Yaw angle <input type="range" min="-0.5" max="0.5" step="0.05" value="${labState.s0Yaw}" oninput="labState.s0Yaw=+this.value;drawLab()" class="accent-[var(--primary)]" /><span id="l0y" class="font-mono w-12">${(labState.s0Yaw*57.3).toFixed(0)}°</span></label>
+    `;
+  } else if (idx === 1) {
+    ctrl.innerHTML = `
+      <label class="flex items-center gap-2">Lateral offset <input type="range" min="-0.08" max="0.08" step="0.005" value="${labState.s1Lat}" oninput="labState.s1Lat=+this.value;drawLab()" class="accent-[var(--primary)]" /><span id="l1lat" class="font-mono w-14">${(labState.s1Lat*100).toFixed(1)}cm</span></label>
+      <label class="flex items-center gap-2">Wall ahead <input type="range" min="0.10" max="1.60" step="0.05" value="${labState.s1Front}" oninput="labState.s1Front=+this.value;drawLab()" class="accent-[var(--primary)]" /><span id="l1f" class="font-mono w-12">${labState.s1Front.toFixed(2)}m</span></label>
+    `;
+  } else if (idx === 2) {
+    ctrl.innerHTML = `
+      <label class="flex items-center gap-2 flex-1">Candidate Heading θ <input type="range" min="0" max="359" step="1" value="${labState.s2YawDeg}" oninput="labState.s2YawDeg=+this.value;drawLab()" class="flex-1 accent-[var(--primary)]" /><span id="l2y" class="font-mono w-12">${labState.s2YawDeg}°</span></label>
+      <button onclick="labState.s2YawDeg=261;selectStage(2)" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono cursor-pointer">Snap to True (261°)</button>
+    `;
+  } else if (idx === 3) {
+    ctrl.innerHTML = `
+      <div class="flex items-center gap-2">
+        <button onclick="labState.s3Mode='curved';selectStage(3)" class="px-2.5 py-1 rounded border cursor-pointer ${labState.s3Mode==='curved'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'bg-[var(--card)] border-[var(--border)]'}">C99 Curved (eps=1.00)</button>
+        <button onclick="labState.s3Mode='manhattan';selectStage(3)" class="px-2.5 py-1 rounded border cursor-pointer ${labState.s3Mode==='manhattan'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'bg-[var(--card)] border-[var(--border)]'}">Manhattan Ref</button>
+      </div>
+      <label class="flex items-center gap-2">Clearance <input type="range" min="6" max="12" step="1" value="${labState.s3Clr}" oninput="labState.s3Clr=+this.value;drawLab()" class="accent-[var(--primary)]" /><span id="l3c" class="font-mono w-10">${labState.s3Clr}cm</span></label>
+    `;
+  } else if (idx === 4) {
+    ctrl.innerHTML = `
+      <label class="flex items-center gap-2">Dist to Goal <input type="range" min="0.005" max="1.50" step="0.015" value="${labState.s4Dg}" oninput="labState.s4Dg=+this.value;drawLab()" class="accent-[var(--primary)]" /><span id="l4d" class="font-mono w-12">${labState.s4Dg.toFixed(2)}m</span></label>
+      <label class="flex items-center gap-2">Deviation <input type="range" min="0.00" max="0.12" step="0.01" value="${labState.s4Dev}" oninput="labState.s4Dev=+this.value;drawLab()" class="accent-[var(--primary)]" /><span id="l4v" class="font-mono w-10">${(labState.s4Dev*100).toFixed(0)}cm</span></label>
+      <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" ${labState.s4Blind?'checked':''} onchange="labState.s4Blind=this.checked;drawLab()" class="accent-[var(--primary)]" /> Wall contact</label>
+      <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" ${labState.s4Kidnap?'checked':''} onchange="labState.s4Kidnap=this.checked;drawLab()" class="accent-[var(--primary)]" /> Kidnapped (rej≥3)</label>
+    `;
+  } else {
+    ctrl.innerHTML = `
+      <label class="flex items-center gap-2">aim_yaw_tol <input type="range" min="0.014" max="0.044" step="0.002" value="${labState.s5Tol}" oninput="labState.s5Tol=+this.value;drawLab()" class="accent-[var(--primary)]" /><span id="l5t" class="font-mono w-16">${labState.s5Tol.toFixed(3)}r</span></label>
+      <label class="flex items-center gap-2">Start yaw offset <input type="range" min="-0.030" max="0.030" step="0.002" value="${labState.s5Off}" oninput="labState.s5Off=+this.value;drawLab()" class="accent-[var(--primary)]" /><span id="l5o" class="font-mono w-16">${labState.s5Off.toFixed(3)}r</span></label>
+      <button onclick="labState.s5Tol=0.024;labState.s5Off=0.030;selectStage(5)" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono cursor-pointer">v3 Bug (0.024)</button>
+      <button onclick="labState.s5Tol=0.032;labState.s5Off=0.030;selectStage(5)" class="px-2 py-1 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-mono cursor-pointer">v4 Fix (0.032)</button>
+    `;
+  }
+  drawLab();
+}
+
+function drawLab() {
+  const canvas = document.getElementById('lab-canvas');
+  if (!canvas || activeTab !== 'concept') return;
+  const { ctx, w, h } = sizeCanvas(canvas);
+  const T = getThemeColors();
+  ctx.fillStyle = T.content; ctx.fillRect(0, 0, w, h);
+  const readout = document.getElementById('lab-readout');
+
+  if (activeStage === 0) {
+    const elD = document.getElementById('l0d'); if (elD) elD.textContent = `${labState.s0Dist.toFixed(2)}m`;
+    const elY = document.getElementById('l0y'); if (elY) elY.textContent = `${(labState.s0Yaw*57.3).toFixed(0)}°`;
+    const half = w * 0.5;
+    const bx = 20, by = 36, bw = half - 36, bh = h - 60;
+    ctx.fillStyle = T.card; ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = T.border; ctx.strokeRect(bx, by, bw, bh);
+    ctx.fillStyle = T.fg; ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('Monocular RGB (320×240, Horizon-Sliced)', bx, by - 10);
+    const horizon = by + bh * 0.5;
+    ctx.save(); ctx.globalAlpha = 0.25; ctx.fillStyle = T.border;
+    ctx.fillRect(bx, by, bw, bh * 0.5); ctx.fillRect(bx, horizon, bw, bh * 0.5); ctx.restore();
+    const cols = 64, depths = [];
+    for (let i = 0; i < cols; i++) {
+      const u = (i / (cols - 1) - 0.5) * 320, a = -u / 92.0, rayAng = labState.s0Yaw + Math.atan(a);
+      const dx = Math.cos(rayAng), dy = Math.sin(rayAng);
+      let d = dx > 1e-4 ? labState.s0Dist / dx : 9;
+      if (Math.abs(dy) > 1e-4) d = Math.min(d, 0.15 / Math.abs(dy));
+      const zCam = Math.max(0.08, d * Math.cos(Math.atan(a)));
+      depths.push({ ang: rayAng, d: Math.min(2.2, d) });
+      const wh = Math.min(bh * 0.48, (0.13 / zCam) * (bh * 0.45));
+      const cx = bx + (i / cols) * bw, cw = bw / cols + 0.8;
+      ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = T.primary; ctx.fillRect(cx, horizon - wh, cw, wh * 2); ctx.restore();
+      ctx.fillStyle = T.error; ctx.fillRect(cx, horizon - wh - 1.5, cw, 3);
+    }
+    ctx.strokeStyle = T.success; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(bx, horizon); ctx.lineTo(bx + bw, horizon); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = T.success; ctx.font = '11px monospace';
+    ctx.fillText('sky[:123] / floor[117:] float32 (0.57ms)', bx + 8, by + bh - 10);
+
+    const rx0 = half + 16, ry0 = 36, rw = half - 36, rh = h - 60;
+    ctx.fillStyle = T.card; ctx.fillRect(rx0, ry0, rw, rh);
+    ctx.strokeStyle = T.border; ctx.strokeRect(rx0, ry0, rw, rh);
+    ctx.fillStyle = T.fg; ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('2D Metric Scan + Closed-Form 2×2 PCA', rx0, ry0 - 10);
+    const originX = rx0 + rw * 0.5, originY = ry0 + rh - 26, scale = (rh - 48) / 2.0;
+    ctx.strokeStyle = T.muted; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(originX - 0.15 * scale, originY + 10);
+    ctx.lineTo(originX - 0.15 * scale, originY - labState.s0Dist * scale);
+    ctx.lineTo(originX + 0.15 * scale, originY - labState.s0Dist * scale);
+    ctx.lineTo(originX + 0.15 * scale, originY + 10);
+    ctx.stroke();
+    for (const pt of depths) {
+      const px = originX - Math.sin(pt.ang) * pt.d * scale, py = originY - Math.cos(pt.ang) * pt.d * scale;
+      ctx.save(); ctx.globalAlpha = 0.30; ctx.strokeStyle = T.c1; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(px, py); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = T.c2; ctx.beginPath(); ctx.arc(px, py, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = T.success; ctx.beginPath(); ctx.arc(originX, originY, 5, 0, Math.PI * 2); ctx.fill();
+    readout.textContent = `Center depth = ${labState.s0Dist.toFixed(2)} m | v4 O.extract = 0.57 ms (8.2×) + vectorized _orient PCA = 0.15 ms (40.3×) → 1.60 ms/tick total!`;
+
+  } else if (activeStage === 1) {
+    const elL = document.getElementById('l1lat'); if (elL) elL.textContent = `${(labState.s1Lat*100).toFixed(1)}cm`;
+    const elF = document.getElementById('l1f'); if (elF) elF.textContent = `${labState.s1Front.toFixed(2)}m`;
+    const cx = w * 0.5, botY = h - 42, scale = Math.min(w * 0.9 / 0.9, (h - 70) / 1.8);
+    const halfW = 0.15 * scale, wallY = botY - labState.s1Front * scale;
+    ctx.fillStyle = T.free; ctx.fillRect(cx - halfW, Math.max(20, wallY), halfW * 2, botY - Math.max(20, wallY) + 20);
+    ctx.fillStyle = T.wall;
+    ctx.fillRect(cx - halfW - 22, 16, 22, h - 26); ctx.fillRect(cx + halfW, 16, 22, h - 26);
+    ctx.fillRect(cx - halfW - 22, Math.max(16, wallY - 14), halfW * 2 + 44, 14);
+    const rx = cx + labState.s1Lat * scale, ry = botY;
+    let minAll = 9.0, minFront = 9.0;
+    for (let k = 0; k <= 36; k++) {
+      const ang = -1.05 + (2.10 * k) / 36, isFront = Math.abs(ang) <= 0.58;
+      const sx = Math.sin(ang), sy = Math.cos(ang);
+      let d = sy > 1e-4 ? labState.s1Front / sy : 9;
+      if (sx > 1e-4) d = Math.min(d, (0.15 - labState.s1Lat) / sx);
+      if (sx < -1e-4) d = Math.min(d, (0.15 + labState.s1Lat) / (-sx));
+      d = Math.max(0.02, d);
+      if (d < minAll) minAll = d;
+      if (isFront && d < minFront) minFront = d;
+      ctx.save();
+      ctx.globalAlpha = isFront ? 0.95 : (d < 0.11 ? 0.95 : 0.40);
+      ctx.strokeStyle = isFront ? (d < 0.13 ? T.error : T.success) : (d < 0.11 ? T.warning : T.muted);
+      ctx.lineWidth = isFront ? 1.8 : 1.3;
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + sx * d * scale, ry - sy * d * scale); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.beginPath(); ctx.arc(rx, ry, 7, 0, Math.PI * 2);
+    ctx.fillStyle = T.c2; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+    const oldTrig = minAll < 0.11, newTrig = minFront < 0.13 || labState.s1Front < 0.16;
+    const drawBadge = (x, y, title, val, trig, goodWhenFalse) => {
+      ctx.fillStyle = T.card; ctx.fillRect(x, y, 222, 68);
+      ctx.strokeStyle = trig ? (goodWhenFalse ? T.error : T.warning) : T.success; ctx.lineWidth = 2; ctx.strokeRect(x, y, 222, 68);
+      ctx.fillStyle = T.fg; ctx.font = 'bold 12px sans-serif'; ctx.fillText(title, x + 10, y + 20);
+      ctx.fillStyle = T.muted; ctx.font = '11px monospace'; ctx.fillText(val, x + 10, y + 39);
+      ctx.fillStyle = trig ? T.error : T.success; ctx.font = 'bold 11px monospace';
+      ctx.fillText(trig ? 'SCRAPE = TRUE (clamp 0.055m!)' : 'SCRAPE = FALSE (0.15m + DVO)', x + 10, y + 57);
+    };
+    drawBadge(14, 18, 'OLD: Full-FOV min_d < 0.11m', `min_all = ${minAll.toFixed(3)} m`, oldTrig, true);
+    drawBadge(w - 236, 18, 'FIXED: Front Cone [100:220]', `front_d = ${minFront.toFixed(3)} m`, newTrig, false);
+    readout.textContent = oldTrig && !newTrig
+      ? `BUG REPRODUCED: Path ahead is ${labState.s1Front.toFixed(2)}m clear, yet hugging the side wall drops peripheral min_d to ${minAll.toFixed(2)}m! Fixed front-cone [100:220] + DVO-SE2 keeps exact 0.15m motion.`
+      : (newTrig ? `TRUE FRONT OBSTACLE (${minFront.toFixed(2)}m): Front-cone detector triggers scrape protection.`
+                 : `Centered in corridor: unimpeded 0.15m step. Drag lateral offset ≥ 5 cm to trigger the old bug!`);
+
+  } else if (activeStage === 2) {
+    const elY = document.getElementById('l2y'); if (elY) elY.textContent = `${labState.s2YawDeg}°`;
+    const trueYaw = 261, nBins = 96;
+    const roomProfile = (angDeg) => {
+      const rad = (((angDeg % 360) + 360) % 360) * Math.PI / 180;
+      const dN = Math.cos(rad) > 0.05 ? 0.36 / Math.cos(rad) : 9;
+      const dS = Math.cos(rad) < -0.05 ? 1.45 / (-Math.cos(rad)) : 9;
+      const dE = Math.sin(rad) > 0.05 ? 0.72 / Math.sin(rad) : 9;
+      const dW = Math.sin(rad) < -0.05 ? 0.28 / (-Math.sin(rad)) : 9;
+      return Math.min(1.6, dN, dS, dE, dW);
+    };
+    const cx = w * 0.30, cy = h * 0.52, maxR = Math.min(w * 0.24, h * 0.38);
+    for (const rFrac of [0.33, 0.66, 1.0]) {
+      ctx.beginPath(); ctx.arc(cx, cy, maxR * rFrac, 0, Math.PI * 2); ctx.strokeStyle = T.border; ctx.lineWidth = 1; ctx.stroke();
+    }
+    ctx.beginPath();
+    for (let k = 0; k <= nBins; k++) {
+      const deg = (k / nBins) * 360, r = (roomProfile(deg) / 1.6) * maxR, rad = deg * Math.PI / 180;
+      if (k === 0) ctx.moveTo(cx + Math.cos(rad) * r, cy - Math.sin(rad) * r);
+      else ctx.lineTo(cx + Math.cos(rad) * r, cy - Math.sin(rad) * r);
+    }
+    ctx.closePath(); ctx.save(); ctx.globalAlpha = 0.16; ctx.fillStyle = T.c1; ctx.fill(); ctx.restore();
+    ctx.strokeStyle = T.c1; ctx.lineWidth = 2.2; ctx.stroke();
+    const shift = labState.s2YawDeg - trueYaw;
+    let errSum = 0;
+    ctx.beginPath();
+    for (let k = 0; k <= nBins; k++) {
+      const deg = (k / nBins) * 360, dMap = roomProfile(deg), dTar = roomProfile(deg - shift);
+      if (k < nBins) errSum += Math.abs(dMap - dTar);
+      const r = (dTar / 1.6) * maxR, rad = deg * Math.PI / 180;
+      if (k === 0) ctx.moveTo(cx + Math.cos(rad) * r, cy - Math.sin(rad) * r);
+      else ctx.lineTo(cx + Math.cos(rad) * r, cy - Math.sin(rad) * r);
+    }
+    ctx.closePath(); ctx.strokeStyle = T.c2; ctx.lineWidth = 2.2; ctx.setLineDash([5, 3]); ctx.stroke(); ctx.setLineDash([]);
+    const gx = w * 0.56, gy = 40, gw = w * 0.40, gh = h - 80;
+    ctx.fillStyle = T.card; ctx.fillRect(gx, gy, gw, gh); ctx.strokeStyle = T.border; ctx.strokeRect(gx, gy, gw, gh);
+    ctx.fillStyle = T.fg; ctx.font = 'bold 12px sans-serif'; ctx.fillText('Depth Cost + v4 Visual Re-Rank', gx, gy - 10);
+    ctx.beginPath();
+    for (let deg = 0; deg <= 360; deg += 4) {
+      let c = 0;
+      for (let k = 0; k < 36; k++) c += Math.abs(roomProfile(k * 10) - roomProfile(k * 10 - (deg - trueYaw)));
+      const cost = 0.52 + (c / 36) * 7.5;
+      const px = gx + (deg / 360) * gw, py = gy + gh - Math.min(1, cost / 4.2) * (gh - 16) - 8;
+      if (deg === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = T.primary; ctx.lineWidth = 2; ctx.stroke();
+    const curCost = 0.52 + (errSum / nBins) * 7.5;
+    const mx = gx + (labState.s2YawDeg / 360) * gw, my = gy + gh - Math.min(1, curCost / 4.2) * (gh - 16) - 8;
+    ctx.beginPath(); ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = curCost < 1.0 ? T.success : T.error; ctx.fill();
+    const limY = gy + gh - (1.0 / 4.2) * (gh - 16) - 8;
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = T.success; ctx.beginPath(); ctx.moveTo(gx, limY); ctx.lineTo(gx + gw, limY); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = T.success; ctx.font = '11px monospace'; ctx.fillText('PASS < 1.0 + RootSIFT lock', gx + 6, limY - 5);
+    readout.textContent = `θ = ${labState.s2YawDeg}° (true = 261°) | Depth cost = ${curCost.toFixed(2)} | v4 localize_visual confirms 40–276 RootSIFT inliers against exploration keyframes to kill symmetric-room aliasing.`;
+
+  } else if (activeStage === 3) {
+    const elC = document.getElementById('l3c'); if (elC) elC.textContent = `${labState.s3Clr}cm`;
+    const ox = 40, oy = 30, pw = w - 80, ph = h - 60, cw = Math.min(pw, ph) * 0.34;
+    ctx.fillStyle = T.wall; ctx.fillRect(ox, oy, pw, ph);
+    ctx.fillStyle = T.free;
+    ctx.fillRect(ox + 20, oy + ph - cw - 20, pw * 0.55, cw);
+    ctx.fillRect(ox + pw * 0.55 + 20 - cw, oy + 20, cw, ph - 40);
+    ctx.fillRect(ox + pw * 0.55 + 20 - cw, oy + 20, pw * 0.45 - 40 + cw, cw);
+    const clrPx = (labState.s3Clr / 30) * cw;
+    ctx.save(); ctx.globalAlpha = 0.65; ctx.strokeStyle = T.warning; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
+    ctx.strokeRect(ox + 20 + clrPx, oy + ph - cw - 20 + clrPx, pw * 0.55 - 2 * clrPx, cw - 2 * clrPx); ctx.restore();
+    const p0 = [ox + 45, oy + ph - cw * 0.5 - 20], p1 = [ox + pw * 0.55 + 20 - cw * 0.5, oy + ph - cw * 0.5 - 20];
+    const p2 = [ox + pw * 0.55 + 20 - cw * 0.5, oy + 20 + cw * 0.5], p3 = [ox + pw - 35, oy + 20 + cw * 0.5];
+    if (labState.s3Mode === 'manhattan') {
+      ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.lineTo(...p2); ctx.lineTo(...p3);
+      ctx.strokeStyle = T.muted; ctx.lineWidth = 3.5; ctx.stroke();
+      for (const pt of [p1, p2]) {
+        ctx.beginPath(); ctx.arc(pt[0], pt[1], 7, 0, Math.PI * 2); ctx.fillStyle = T.warning; ctx.fill();
+        ctx.fillStyle = T.fg; ctx.font = 'bold 11px monospace'; ctx.fillText('STOP + 26t pivot', pt[0] + 10, pt[1] + 4);
+      }
+      readout.textContent = `Manhattan Reference: 829 ticks on 51×51 (must stop and pivot in-place at every 90° corner).`;
+    } else {
+      const cut = Math.max(12, (13 - labState.s3Clr) * 7 + 26);
+      ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(p1[0] - cut, p1[1]);
+      ctx.quadraticCurveTo(p1[0] - cut * 0.25, p1[1] - cut * 0.25, p1[0], p1[1] - cut);
+      ctx.lineTo(p2[0], p2[1] + cut);
+      ctx.quadraticCurveTo(p2[0] + cut * 0.25, p2[1] + cut * 0.25, p2[0] + cut, p2[1]);
+      ctx.lineTo(...p3);
+      ctx.strokeStyle = T.c2; ctx.lineWidth = 3.5; ctx.stroke();
+      readout.textContent = `C99 Exact A* (eps=1.00, ESDF clr=${labState.s3Clr}cm): solves 51×51 in 35 ms (35× faster than Python) → 512 optimal ticks (526 live vs 829 ref)!`;
+    }
+    ctx.fillStyle = T.success; ctx.beginPath(); ctx.arc(...p0, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = T.error; ctx.beginPath(); ctx.arc(...p3, 6, 0, Math.PI * 2); ctx.fill();
+
+  } else if (activeStage === 4) {
+    const elD = document.getElementById('l4d'); if (elD) elD.textContent = `${labState.s4Dg.toFixed(2)}m`;
+    const elV = document.getElementById('l4v'); if (elV) elV.textContent = `${(labState.s4Dev*100).toFixed(0)}cm`;
+    const healthy = !labState.s4Blind && !labState.s4Kidnap;
+    const nodes = [
+      { id: 'loc',    x: 18,  y: 132, w: 130, h: 66, label: '1. 1.6ms EKF',    sub: '0.57ms+0.15ms PCA', active: true },
+      { id: 'kidnap', x: 185, y: 18,  w: 155, h: 62, label: '360° Global Recov', sub: 'rej≥3 (~160ms)',  active: labState.s4Kidnap },
+      { id: 'backup', x: 185, y: 94,  w: 155, h: 62, label: 'Wall Backup',     sub: 'n<15 → BACKWARD',   active: !labState.s4Kidnap && labState.s4Blind },
+      { id: 'servo',  x: 185, y: 170, w: 155, h: 62, label: 'Kalman DVO Servo', sub: 'dg < 0.40 m',      active: healthy && labState.s4Dg < 0.40 },
+      { id: 'verify', x: 185, y: 246, w: 155, h: 62, label: 'Early Verify',    sub: '1.85 m ray check',  active: healthy },
+      { id: 'checkin',x: 382, y: 40,  w: 162, h: 66, label: 'Action.CHECKIN',  sub: '≤ 8.5mm + photo',   active: healthy && labState.s4Dg <= 0.015 },
+      { id: 'dock',   x: 382, y: 132, w: 162, h: 66, label: 'C99 5mm MicroDock', sub: '0.06-2ms, 0 noplan', active: healthy && labState.s4Dg > 0.015 && labState.s4Dg < 0.40 },
+      { id: 'cruise', x: 382, y: 224, w: 162, h: 66, label: labState.s4Dev > 0.03 ? 'C99 Local Repair' : 'Follow Plan', sub: labState.s4Dev > 0.03 ? 'dev>3cm (<10ms)' : 'dev≤3cm (7-9ms)', active: healthy && labState.s4Dg >= 0.40 }
+    ];
+    const sx = w / 564;
+    const edges = [['loc','kidnap'],['loc','backup'],['loc','servo'],['loc','verify'],['servo','checkin'],['servo','dock'],['verify','cruise']];
+    for (const [a, b] of edges) {
+      const na = nodes.find(n => n.id === a), nb = nodes.find(n => n.id === b);
+      const hot = na.active && nb.active;
+      ctx.strokeStyle = hot ? T.primary : T.border; ctx.lineWidth = hot ? 2.5 : 1.1;
+      ctx.beginPath(); ctx.moveTo((na.x + na.w) * sx, na.y + na.h / 2); ctx.lineTo(nb.x * sx, nb.y + nb.h / 2); ctx.stroke();
+    }
+    for (const n of nodes) {
+      const nx = n.x * sx, nw = n.w * sx;
+      ctx.fillStyle = T.card; ctx.fillRect(nx, n.y, nw, n.h);
+      if (n.active) { ctx.save(); ctx.globalAlpha = 0.15; ctx.fillStyle = (n.id==='kidnap'||n.id==='backup') ? T.warning : T.primary; ctx.fillRect(nx, n.y, nw, n.h); ctx.restore(); }
+      ctx.strokeStyle = n.active ? ((n.id==='kidnap'||n.id==='backup') ? T.warning : T.primary) : T.border;
+      ctx.lineWidth = n.active ? 2.2 : 1; ctx.strokeRect(nx, n.y, nw, n.h);
+      ctx.fillStyle = n.active ? T.fg : T.muted; ctx.font = 'bold 11px sans-serif'; ctx.fillText(n.label, nx + 8, n.y + 25);
+      ctx.fillStyle = T.muted; ctx.font = '11px monospace'; ctx.fillText(n.sub, nx + 8, n.y + 45);
+    }
+    readout.textContent = labState.s4Kidnap
+      ? 'DORMANT GLOBAL RECOVERY FIRED (rej_streak ≥ 3): 360° lattice + range-profile + raycast snap → recovers +57 cm / 125° to 0.24 cm in 177 ms!'
+      : (labState.s4Blind ? 'WALL-CONTACT SAFEGUARD: n < 15 valid columns → revert forward step & issue Action.BACKWARD.'
+      : (labState.s4Dg <= 0.015 ? 'CLEAN CHECKIN: Kalman-filtered DVO-SE2 confirms ≤ 8.5 mm → 10.0 / 10!'
+      : (labState.s4Dg < 0.40 ? 'FINAL APPROACH: Kalman Goal Filter + C99 5 mm micro_dock_c (reachable 0.032 rad yaw floor) docks in 0.06–2.1 ms!'
+      : (labState.s4Dev > 0.03 ? `C99 LOCAL REPAIR: deviation ${(labState.s4Dev*100).toFixed(0)} cm > 3 cm → splices back onto optimal plan in < 10 ms.`
+      : `CRUISE FOLLOW: 1.60 ms local EKF + 0 replanning overhead.`))));
+
+  } else {
+    // Stage 6: Discrete Yaw Lattice (TURN = 0.06 rad) & Dead Zone Visualizer!
+    const elT = document.getElementById('l5t'); if (elT) elT.textContent = `${labState.s5Tol.toFixed(3)}r`;
+    const elO = document.getElementById('l5o'); if (elO) elO.textContent = `${labState.s5Off.toFixed(3)}r`;
+
+    const padX = 48, midY = h * 0.48;
+    const minRad = -0.10, maxRad = 0.10;
+    const r2x = (r) => padX + ((r - minRad) / (maxRad - minRad)) * (w - 2 * padX);
+
+    // Draw target acceptance band [-tol, +tol]
+    const tx0 = r2x(-labState.s5Tol), tx1 = r2x(labState.s5Tol);
+    ctx.save(); ctx.globalAlpha = 0.18; ctx.fillStyle = T.success;
+    ctx.fillRect(tx0, 48, tx1 - tx0, h - 110); ctx.restore();
+    ctx.strokeStyle = T.success; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(tx0, 48); ctx.lineTo(tx0, h - 62); ctx.moveTo(tx1, 48); ctx.lineTo(tx1, h - 62); ctx.stroke(); ctx.setLineDash([]);
+
+    // Draw unreachable dead-zone shading if tol < 0.030
+    const deadPct = Math.max(0, (0.030 - labState.s5Tol) / 0.030) * 100;
+    if (labState.s5Tol < 0.030) {
+      const dx0 = r2x(labState.s5Tol), dx1 = r2x(0.060 - labState.s5Tol);
+      ctx.save(); ctx.globalAlpha = 0.14; ctx.fillStyle = T.error;
+      ctx.fillRect(dx0, 48, dx1 - dx0, h - 110);
+      ctx.fillRect(r2x(-0.060 + labState.s5Tol), 48, r2x(-labState.s5Tol) - r2x(-0.060 + labState.s5Tol), h - 110);
+      ctx.restore();
+    }
+
+    // Axis line
+    ctx.strokeStyle = T.border; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(padX, midY); ctx.lineTo(w - padX, midY); ctx.stroke();
+    ctx.fillStyle = T.muted; ctx.font = '11px monospace';
+    for (let r = -0.09; r <= 0.091; r += 0.03) {
+      const x = r2x(r);
+      ctx.beginPath(); ctx.moveTo(x, midY - 6); ctx.lineTo(x, midY + 6); ctx.stroke();
+      ctx.fillText(r.toFixed(2), x - 14, midY + 24);
+    }
+    ctx.fillStyle = T.success; ctx.font = 'bold 12px monospace';
+    ctx.fillText(`Goal Band [−${labState.s5Tol.toFixed(3)}, +${labState.s5Tol.toFixed(3)}] rad`, tx0 + 6, 66);
+
+    // Draw discrete reachable headings θ0 + n * 0.06
+    let anyHit = false;
+    let bestErr = 9;
+    for (let n = -3; n <= 3; n++) {
+      const th = labState.s5Off + n * 0.06;
+      if (th < minRad - 0.005 || th > maxRad + 0.005) continue;
+      const hit = Math.abs(th) <= labState.s5Tol + 1e-9;
+      if (hit) anyHit = true;
+      bestErr = Math.min(bestErr, Math.abs(th));
+      const x = r2x(th);
+      ctx.beginPath(); ctx.moveTo(x, midY - 38); ctx.lineTo(x, midY + 38);
+      ctx.strokeStyle = hit ? T.success : T.error; ctx.lineWidth = 3; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, midY, 7.5, 0, Math.PI * 2);
+      ctx.fillStyle = hit ? T.success : T.error; ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = hit ? T.success : T.error; ctx.font = 'bold 11px monospace';
+      ctx.fillText(`n=${n >= 0 ? '+'+n : n}`, x - 12, midY - 46);
+      ctx.fillText(`${th >= 0 ? '+' : ''}${th.toFixed(3)}`, x - 18, midY + 56);
+    }
+
+    // Status banner
+    ctx.fillStyle = T.card; ctx.fillRect(padX, h - 50, w - 2 * padX, 34);
+    ctx.strokeStyle = anyHit ? T.success : T.error; ctx.lineWidth = 2; ctx.strokeRect(padX, h - 50, w - 2 * padX, 34);
+    ctx.fillStyle = anyHit ? T.success : T.error; ctx.font = 'bold 12px monospace';
+    ctx.fillText(anyHit
+      ? `REACHABLE! Nearest discrete state err = ${bestErr.toFixed(3)} rad ≤ ${labState.s5Tol.toFixed(3)} → C99 micro_dock_c solves in 0.06 ms (60 nodes)!`
+      : `MATHEMATICALLY UNREACHABLE! Nearest discrete state err = ${bestErr.toFixed(3)} rad > ${labState.s5Tol.toFixed(3)} → 80,000-node timeout (CHECKIN-noplan)!`,
+      padX + 12, h - 29);
+
+    readout.textContent = labState.s5Tol < 0.030
+      ? `Dead zone = ${deadPct.toFixed(0)}% of all starting headings cannot reach [-${labState.s5Tol.toFixed(3)}, +${labState.s5Tol.toFixed(3)}] via integer multiples of TURN = 0.06 rad! Click "v4 Fix (0.032)" to eliminate it completely.`
+      : `GUARANTEED 100% REACHABILITY (tol ${labState.s5Tol.toFixed(3)} ≥ TURN/2 = 0.030 rad): by the Pigeonhole Principle, EVERY starting heading θ₀ has an integer n inside the target band!`;
+  }
+}
+
+// ==================== TAB 4: GAUNTLETS & 16-RUN MATRIX ====================
+function drawBenchCharts() {
+  if (activeTab !== 'bench') return;
+  const T = getThemeColors();
+
+  // Chart 1: 48-ep Paired CRN ticks (v3 vs v4)
+  {
+    const { ctx, w, h } = sizeCanvas(document.getElementById('chart-crn'));
+    ctx.fillStyle = T.card; ctx.fillRect(0, 0, w, h);
+    const padL = 42, padR = 14, padT = 28, padB = 34;
+    const cw = w - padL - padR, ch = h - padT - padB, maxY = 700;
+    ctx.font = '11px monospace'; ctx.fillStyle = T.muted;
+    for (let y = 0; y <= 600; y += 200) {
+      const py = padT + ch - (y / maxY) * ch;
+      ctx.strokeStyle = T.border; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(w - padR, py); ctx.stroke();
+      ctx.fillText(String(y), 6, py + 4);
+    }
+    const gw = cw / CRN_DATA.length, bw = Math.min(28, gw * 0.28);
+    CRN_DATA.forEach((d, i) => {
+      const gx = padL + i * gw + gw * 0.5;
+      const h3 = (d.v3Ticks / maxY) * ch, h4 = (d.v4Ticks / maxY) * ch;
+      ctx.fillStyle = T.c1; ctx.fillRect(gx - bw - 2, padT + ch - h3, bw, h3);
+      ctx.fillStyle = T.c3; ctx.fillRect(gx + 2, padT + ch - h4, bw, h4);
+      ctx.fillStyle = T.fg; ctx.font = '10px monospace';
+      ctx.fillText(Math.round(d.v3Ticks), gx - bw - 2, padT + ch - h3 - 4);
+      ctx.fillText(Math.round(d.v4Ticks), gx + 2, padT + ch - h4 - 4);
+      ctx.font = 'bold 12px sans-serif'; ctx.fillText(d.label, gx - 18, h - 10);
+    });
+    ctx.fillStyle = T.c1; ctx.fillRect(padL, 6, 10, 10); ctx.fillStyle = T.fg; ctx.font = '11px sans-serif'; ctx.fillText('neon_v3 ticks', padL + 14, 15);
+    ctx.fillStyle = T.c3; ctx.fillRect(padL + 115, 6, 10, 10); ctx.fillStyle = T.fg; ctx.fillText('neon_v4 ticks (-40.7 mean)', padL + 129, 15);
+  }
+
+  // Chart 2: Full RGB Unseen-Maze Gauntlet ticks (v3 vs v4)
+  {
+    const { ctx, w, h } = sizeCanvas(document.getElementById('chart-rgb'));
+    ctx.fillStyle = T.card; ctx.fillRect(0, 0, w, h);
+    const padL = 42, padR = 14, padT = 28, padB = 34;
+    const cw = w - padL - padR, ch = h - padT - padB, maxY = 950;
+    ctx.font = '11px monospace'; ctx.fillStyle = T.muted;
+    for (let y = 0; y <= 900; y += 300) {
+      const py = padT + ch - (y / maxY) * ch;
+      ctx.strokeStyle = T.border; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(w - padR, py); ctx.stroke();
+      ctx.fillText(String(y), 6, py + 4);
+    }
+    const gw = cw / RGB_GAUNTLET.length, bw = Math.min(28, gw * 0.28);
+    RGB_GAUNTLET.forEach((d, i) => {
+      const gx = padL + i * gw + gw * 0.5;
+      const h3 = (d.v3Ticks / maxY) * ch, h4 = (d.v4Ticks / maxY) * ch;
+      ctx.fillStyle = T.c1; ctx.fillRect(gx - bw - 2, padT + ch - h3, bw, h3);
+      ctx.fillStyle = T.c3; ctx.fillRect(gx + 2, padT + ch - h4, bw, h4);
+      ctx.fillStyle = T.fg; ctx.font = '10px monospace';
+      ctx.fillText(String(d.v3Ticks), gx - bw - 2, padT + ch - h3 - 4);
+      ctx.fillText(String(d.v4Ticks), gx + 2, padT + ch - h4 - 4);
+      ctx.font = 'bold 11px sans-serif'; ctx.fillText(d.label, gx - 26, h - 10);
+    });
+    ctx.fillStyle = T.c1; ctx.fillRect(padL, 6, 10, 10); ctx.fillStyle = T.fg; ctx.font = '11px sans-serif'; ctx.fillText('neon_v3 (0.74cm med)', padL + 14, 15);
+    ctx.fillStyle = T.c3; ctx.fillRect(padL + 150, 6, 10, 10); ctx.fillStyle = T.fg; ctx.fillText('neon_v4 (0.55cm med)', padL + 164, 15);
+  }
+}
+
+function renderMatrix() {
+  const filters = ['all', ...PROFS];
+  document.getElementById('matrix-filters').innerHTML = filters.map(f => `
+    <button class="filter-pill px-2.5 py-1 rounded text-xs font-mono border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer transition"
+            aria-pressed="${f === activeMatrixFilter}" onclick="activeMatrixFilter='${f}';renderMatrix();">${f === 'all' ? 'All (16)' : f}</button>
+  `).join('');
+
+  const rows = [];
+  GRIDS.forEach((g, gi) => {
+    PROFS.forEach(p => {
+      if (activeMatrixFilter !== 'all' && activeMatrixFilter !== p) return;
+      const v = g.versions[p];
+      rows.push(`
+        <tr onclick="jumpToReplay(${gi}, '${p}')" class="cursor-pointer hover:bg-[var(--content)] transition ${p==='neon_v4'?'font-semibold':''}">
+          <td class="py-2 pr-3 font-bold whitespace-nowrap">${g.label}</td>
+          <td class="py-2 pr-3 font-mono ${p==='neon_v4'?'text-[var(--success)]':''}">${PROF_LABELS[p]}</td>
+          <td class="py-2 pr-3 font-mono text-[var(--muted-foreground)]">${v.session.slice(0, 12)}</td>
+          <td class="py-2 pr-3 font-mono">${v.distCm} cm</td>
+          <td class="py-2 pr-3 font-mono">${v.headDeg}°</td>
+          <td class="py-2 pr-3 font-mono whitespace-nowrap">${v.planTicks} / <strong>${v.onlineTicks}</strong> / ${g.refTicks}</td>
+          <td class="py-2 pr-3 font-mono">${v.apprTicks} (${v.nPhoto})</td>
+          <td class="py-2 pr-3 font-mono ${v.finalAction==='CHECKIN'?'text-[var(--success)]':'text-[var(--warning)]'}">${v.finalAction}</td>
+          <td class="py-2 pr-3 font-mono">${v.minClrCm} cm</td>
+          <td class="py-2 pr-3 font-mono whitespace-nowrap ${p==='neon_v4'?'text-[var(--success)]':''}">${v.thinkS}s (${v.meanMs}ms)</td>
+          <td class="py-2 font-mono ${v.maxMs < 200 ? 'text-[var(--success)]' : (v.maxMs > 1000 ? 'text-[var(--error)]' : '')}">${v.maxMs} ms</td>
+        </tr>
+      `);
+    });
+  });
+  document.getElementById('matrix-body').innerHTML = rows.join('');
+}
+
+// ==================== TAB 3: ALGORITHMS & METHODS ENCYCLOPEDIA ====================
+const ALGO_CATS = [
+  { id: 'all', label: 'All (8)' },
+  { id: 'perc', label: 'Perception & EKF' },
+  { id: 'slam', label: 'SLAM & VO' },
+  { id: 'plan', label: 'Target & Planning' },
+  { id: 'ctrl', label: 'Control & Recovery' }
+];
+
+const ALGORITHMS = [
+  {
+    id: 'depth', num: '01', cat: 'perc', badge: 'v1 → v4 (8.2×)', labIdx: 0,
+    title: 'Monocular Wall-Edge → 2D Metric LiDAR',
+    short: 'Monocular Depth',
+    file: 'observe.py',
+    metric: '0.57 ms/frame • 320 rays',
+    problem: 'A single 320×240 RGB camera has no depth sensor, and maze walls repeat wallpaper textures that break stereo/depth-from-texture heuristics.',
+    intuition: 'Every maze wall has a calibrated physical top height above the camera (WALL_ABOVE = 0.091 m) and bottom drop to the checkerboard floor (CAM_ABOVE_FLOOR = 0.211 m). Detecting the sky–wall and wall–floor edges in each pixel column turns every RGB image into a texture-invariant 320-ray metric 2D laser scan.',
+    math: [
+      'd_top(u) = (f · H_top) / (cy − v_top(u)),   TOP_K = 92 × 0.0910 = 8.372 px·m',
+      'd_bot(u) = (f · H_bot) / (v_bot(u) − cy),   BOT_K = 92 × 0.2110 = 19.412 px·m',
+      'Fuse if |d_top − d_bot| ≤ 0.08 · min(d_top, d_bot) + 0.01  →  d = d_bot (w = 1.0)',
+      'Robot-frame 2D scan point:  q(u) = [ d(u),  d(u) · (160 − u − 0.5) / 92 ]ᵀ'
+    ],
+    steps: [
+      '1. Horizon-slice RGB frame: sky only exists in rows [0 : 123], floor only in rows [117 : 240] (2× fewer pixels, 3-row overlap past cy=120 keeps edge runs bit-exact).',
+      '2. Sky mask: (B ≥ 244) & (G ≥ 244) & (R ≥ 244); require a 3-pixel vertical non-sky run so isolated JPEG specks cannot end the sky early.',
+      '3. Floor mask (float32 scalar math): project pixel onto segment FLOOR_A (232,232,232) → FLOOR_B (218,181,157) with zero 3D intermediate arrays; scan bottom-up for a 3-pixel non-floor run.',
+      '4. Convert top/bottom rows to depth; accept agreeing columns (w=1.0) or very close wall-top-only columns (d_top < 0.25 m, w=0.7) where floor is clipped off-screen.'
+    ],
+    guards: [
+      'v4 fixed hidden float64 upcasting in floor_mask() (FLOOR_A/_DV were float64 arrays) — cutting O.extract() from 4.651 ms → 0.569 ms (8.2× speedup).',
+      'Bit-exact verified across 100 real 51×51 frames: depth_nan_mismatch = 0, max_depth_diff = 0.00e+00.',
+      'Target photos use calibrated lower-camera constants TARGET_TOP_K = 13.00, TARGET_BOT_K = 14.89 (camera 0.048 m lower than live robot).'
+    ],
+    impact: '0.57 ms/tick local depth extraction; completely immune to repeating wall paintings and lighting changes.',
+    flow: { row: 1, col: 0 }
+  },
+  {
+    id: 'ekf', num: '02', cat: 'perc', badge: 'v1 → v4 (40.3×)', labIdx: 0,
+    title: 'Closed-Form 2×2 PCA Normals + Huber Point-to-Line EKF',
+    short: '1.6ms EKF Track',
+    file: 'track.py',
+    metric: '1.00 ms EKF • 0.15 ms PCA',
+    problem: 'Open-loop action dead reckoning drifts under 10–22% wheel slip and yaw noise, while naive point-to-point ICP slides along featureless corridors and stalls on 300-iteration Python eigendecomposition.',
+    intuition: 'All walls are axis-aligned segments stored in a precomputed 1 cm MapField lookup table. Computing local wall tangents via vectorized 2×2 PCA lets every scan point constrain the exact perpendicular wall line via Huber-weighted Gauss-Newton EKF.',
+    math: [
+      'Predict:  x⁺ = x + v·cos(θ),  y⁺ = y + v·sin(θ),  θ⁺ = θ + w,   P⁻ = F·P·Fᵀ + Q',
+      'Closed-form 2×2 PCA on 9-col continuous window W:',
+      '  λ₁,₀ = ½(c_xx + c_yy) ± hypot(½(c_xx − c_yy), c_xy);  keep if λ₁ ≥ 1e-8 & λ₀ ≤ 0.05 λ₁',
+      '  wall tangent φ = ½ · atan2(2 c_xy, c_xx − c_yy)',
+      'Gauss-Newton EKF:  (Jᵀ W J + P₀⁻¹) Δξ = −(Jᵀ W r + P₀⁻¹ Δp),  w_i = min(1, 2/|z_i|) / σ_i²'
+    ],
+    steps: [
+      '1. Segment scan points into continuous surfaces by flagging depth jumps > 0.03 + 0.04·min(d_i, d_{i+1}).',
+      '2. Vectorized sliding_window_view (m = 9) computes (c_xx, c_yy, c_xy), eigenvalues, and principal tangent in one NumPy pass (no Python loop!).',
+      '3. Iterate Gauss-Newton (up to 8 iters, early exit at |Δξ| < 1e-5): look up nearest horizontal (y) or vertical (x) wall in O(1) via 1 cm MapField, apply 6 cm residual gate + Huber weight.',
+      '4. Jump-rejection safety gate: if rms > 2.5 or (rms > 1.5 and jump > 6 cm), search ±0.3 rad lattice heading candidates before rejecting bad updates.'
+    ],
+    guards: [
+      'v4 replaced 300-iteration np.cov + np.linalg.eigh loop with closed-form vectorized PCA → 5.873 ms → 0.146 ms (40.3× speedup, max_eigvec_err = 3.33e-16).',
+      'Per-point noise model σ_i = 0.003 + 0.6·d_i²/K_edge naturally down-weights noisy far walls vs crisp close walls.',
+      'Result across all 16 live online runs: 0 rejected localizations.'
+    ],
+    impact: 'Total perception + EKF dropped from 11.38 ms → 1.60 ms/tick (7.1×), powering 7–11 ms live server tick latency.',
+    flow: { row: 1, col: 1 }
+  },
+  {
+    id: 'dvo', num: '03', cat: 'slam', badge: 'v3 + v4 (NEW)', labIdx: 1,
+    title: 'Direct SE(2) Photometric Odometry (DVO-SE2) & Hybrid VO',
+    short: 'DVO-SE2 VO',
+    file: 'vo_v2.py',
+    metric: '100% cov • 0% out • 5.8 ms',
+    problem: '5-tick/frame exploration jumps (~15 cm / ~17° per frame) and repetitive wall textures caused legacy ORB VO to suffer 8.5% gross outliers and RootSIFT to fail on 26.7% of texture-sparse pairs.',
+    intuition: 'Because observe.py already provides exact metric wall depths d(u) for every wall pixel, we do not need sparse feature matches at all: we can directly warp textured wall pixels from Frame 1 into Frame 2 via SE(2) rigid motion and minimize photometric intensity error with Huber Gauss-Newton!',
+    math: [
+      '3D wall pixel in cam 1:  X₁ = d(u₁),  Y₁ = d(u₁)·(cx − u₁)/f,  Z₁ = d(u₁)·(cy − v₁)/f',
+      'Rigid SE(2) + vertical offset dz warp into cam 2 (motion ξ = [Δf, Δl, Δθ]):',
+      '  [X₂, Y₂]ᵀ = R(−Δθ) · ([X₁, Y₁]ᵀ − [Δf, Δl]ᵀ),   Z₂ = Z₁ − dz',
+      'Project:  u₂ = cx − f·(Y₂/X₂),   v₂ = cy − f·(Z₂/X₂)',
+      'Objective:  min_ξ Σ_k ρ_Huber( I₂(u₂(ξ), v₂(ξ)) − I₁(u₁, v₁) )   (2-level coarse-to-fine)'
+    ],
+    steps: [
+      '1. Sample up to 750 high-gradient wall pixels strictly inside verified wall top/bottom rows (excluding sky, floor, and near-border edges).',
+      '2. Build 2-level Gaussian grayscale pyramid (½ scale → full scale) and precompute spatial gradients ∇I₂ = (∂I₂/∂u, ∂I₂/∂v).',
+      '3. Run 10–15 Gauss-Newton iterations per level using analytic image-to-SE(2) Jacobians (∂I₂/∂u₂ · ∂u₂/∂ξ + ∂I₂/∂v₂ · ∂v₂/∂ξ) with Huber IRLS + Levenberg damping.',
+      '4. Dual use: dz = 0.0 m for 5-tick SLAM tracking (vo_v2.py) AND dz = +0.048 m to warp live frames directly onto target.jpg for sub-cm photo servoing!'
+    ],
+    guards: [
+      'Target photo camera sits 0.048 m lower than live camera (0.14 vs 0.092 m wall-above-cam): warping LIVE → TARGET with dz = +0.048 m and inverting SE(2) avoids extracting scans on low-camera target frames.',
+      'Safety gates: require n_ok ≥ 80 warped pixels, normalized RMSE ≤ 0.45, and jump ≤ 6 cm / 0.12 rad from EKF prediction.',
+      'CLAHE 4×2 grid-bucketed ORB + Cauchy IRLS hybrid seeds large 5-tick rotations seamlessly.'
+    ],
+    impact: 'Ground-truth 75-pair benchmark: 100.0% coverage, 0.0% outliers, 0.56 cm median error in 5.8 ms (Hybrid: 0.49 cm / 0.44°); 2.1× faster 51×51 SLAM tracking.',
+    flow: { row: 0, col: 0 }
+  },
+  {
+    id: 'slam', num: '04', cat: 'slam', badge: 'v1 → v3 SLAM', labIdx: 1,
+    title: 'Multi-Pass Lattice SLAM, Front-Cone Scrape Fix & GNC-DCS PGO',
+    short: 'Lattice SLAM + PGO',
+    file: 'build_map.py, pgo.py',
+    metric: '98.9% cov • 29.2 ms PGO',
+    problem: 'Exploration datasets have up to 27,093 unposed frames (1 or 5 ticks/frame), wall-scrape spins (-0.16 rad on FORWARD), and slipped trajectory tails that would corrupt a naive occupancy map.',
+    intuition: 'Exploit the exact 0.40 m Manhattan corridor lattice for drift-free Pass 0 tracking, reject wall-scrape false positives using front-cone-only gating, trim slipped tails automatically via prefix-sum raycast agreement, and optimize loop closures with outlier-immune GNC-DCS pose graphs.',
+    math: [
+      'Front-cone scrape gate:  scrape = (min d[100:220] < 0.13 m) ∨ (med d[140:180] < 0.16 m) ∨ (|q| < 20)',
+      'Log-odds occupancy:  L(r,c) += log_hit(hits) − log_miss(ray_crossings),  occ = σ(L) > 0.5',
+      'GNC-DCS Pose Graph:  min Σ e_odomᵀ Ω e_odom + Σ s_ij · e_lcᵀ Ω_lc e_lc',
+      '  DCS weight:  s_ij = min(1,  2Φ / (Φ + ‖e_lc‖²_Ω)),   anneal Φ: 100 → 16 → 4 → 1'
+    ],
+    steps: [
+      '1. Auto-detect capture interval (1 vs 5 ticks/frame) from 80th-percentile heading deltas on LEFT/RIGHT actions; load calibrated odom_c5.json prior + DVO-SE2 VO.',
+      '2. Pass 0 tracks all trajectories in parallel against the 0.40 m lattice; chunked prefix-sum binary search (clean_prefix_len, 50× faster) cuts any slipped tail.',
+      '3. _pairwise_disagree() builds the base map starting from mutually consistent trajectories first; Pass 1+ re-tracks every frame against MapField(..., lattice_fallback=True) (1,000× faster via per-segment bbox slicing).',
+      '4. pgo.py (vectorized COO sparse Gauss-Newton + GNC-DCS) closes large loops while automatically driving bogus outlier loop-closure weights to exactly 0.0.'
+    ],
+    guards: [
+      '51×51 root-cause fix: full-FOV min_d < 0.11 falsely fired when hugging side walls (peripheral rays at ±55°), clamping forward motion to 0.055 m and shortening corridor c=1 by -0.40 m. Front-cone [100:220] restored 98.9% coverage with 0 unknown path cells.',
+      'Quality gate (quality.py) blocks online sessions unless goal_cost ≤ 1.0, look-alike margin ≥ 2.5, and frame consistency median ≥ 0.95.'
+    ],
+    impact: 'Clean MAP QUALITY PASS across all 4 mazes (88.8–100% coverage); GNC-DCS PGO cuts 300-pose slipped loop error 78.1 cm → 11.2 cm in 29.2 ms.',
+    flow: { row: 0, col: 1 }
+  },
+  {
+    id: 'target', num: '05', cat: 'plan', badge: 'v1 → v4 Visual', labIdx: 2,
+    title: 'Joint Geometric + Visual Target Localization',
+    short: 'Vis-Geo Target',
+    file: 'target.py',
+    metric: '40–276 RootSIFT inl',
+    problem: 'Depth-only 360° matching of target.jpg can tie between geometrically symmetric rooms/corridors and retains a 1–5 cm metric bias from the 0.048 m lower target camera.',
+    intuition: 'Combine coarse-to-fine 360° geometric raycast matching with offline RootSIFT visual verification against nearby tracked exploration keyframes from gridnav-map.npz — killing room-symmetry aliasing AND pre-calibrating the sub-cm goal pose before tick 0.',
+    math: [
+      'Geometric cost at (x, y, θ):  C_geo = mean( min(|r_obs − prof(θ + β)| / σ, 4.0)² )',
+      'Visual goal from exploration keyframe (m_x, m_y, m_θ) + view v match (r, f, Δψ):',
+      '  θ_g = wrap(m_θ − Δψ − v·π/2),   g_xy = m_xy − r·right(θ_g) − f·fwd(θ_g)',
+      'Joint score:  C_joint = C_geo − min(3.0, 0.025 · Σ inliers_cluster)'
+    ],
+    steps: [
+      '1. Extract 4 target wall scans (TARGET_TOP_K=13.00, TARGET_BOT_K=14.89) and stitch into a 360° bearing-range signature.',
+      '2. Coarse sweep (nb=720, 1° steps) across all free cells → fine sweep (nb=2880, 0.125°) on top 40 cells → sub-cell (±4 cm, ±1.5°) continuous refinement.',
+      '3. For every geometrically plausible candidate (within +2.5 of best cost), select up to 8 spatially/angularly diverse exploration frames within 0.65 m (quality ≥ 100).',
+      '4. Match all 4 target views via RootSIFT (wall_localization.estimate_pose), cluster agreeing poses (<5 cm, <0.10 rad), verify depth cost & wall clearance ≥ 6.5 cm, and output inverse-variance weighted pose.'
+    ],
+    guards: [
+      'Testing all 4 target views per keyframe catches 90° and 180° rotational symmetry aliasing in identical T-junctions.',
+      'Fast exit skips remaining candidates once candidate 0 has ≥120 inliers across ≥3 matches and geometric separation > 0.6.',
+      'Safety gate rejects visual refinement if it shifts > 10 cm from geometry (unless re-ranked), violates 6.5 cm wall clearance, or contradicts wall depths.'
+    ],
+    impact: 'Confirmed 4/4 real grids offline (276, 59, 40, 77 RootSIFT inliers; 0.37–1.00 cm shifts) and reduced 21×21 optimal plan from 333 → 323 ticks.',
+    flow: { row: 0, col: 2 }
+  },
+  {
+    id: 'astar', num: '06', cat: 'plan', badge: 'v2 → v3 C99 (35×)', labIdx: 3,
+    title: 'Compiled C99 Exact Continuous A* + Soft ESDF Centering',
+    short: 'C99 ESDF A*',
+    file: 'astar_c.c, planner.py',
+    metric: '27–52 ms • eps=1.00',
+    problem: 'Manhattan grid paths stop and pivot 26 ticks at every corner (losing SPL), while pure-Python continuous A* took 1.1–1.6 s on 41×41/51×51 and forced suboptimal eps=1.18–1.25 heuristics.',
+    intuition: 'Search directly over exact simulator bitmask actions (including simultaneous FWD+LEFT/RIGHT curved arcs!) inside a narrow bounding-box tube around a string-pulled geodesic, compiled in C99 with a soft Euclidean Signed Distance Field (ESDF) wall-centering potential.',
+    math: [
+      'State key:  (round(x / 0.01), round(y / 0.01), n_turn),   θ = θ₀ + n_turn · 0.06',
+      'Action cost with soft ESDF centering (clr_pref = 0.135 m, w = 35):',
+      '  c(s → s\') = 1.0 + w · max(0, clr_pref − d_wall(x\', y\'))²   (hard reject if d_wall < clr)',
+      'Tube heuristic:  h = max(rem − pos_tol, 0)/0.03 + κ·max(turn_after + |θ − dir_k| − yaw_tol, 0)/0.06'
+    ],
+    steps: [
+      '1. Precompute 1 cm EDT Clearance raster (scipy.ndimage.distance_transform_edt) and cache 2 cm 16-connected geodesic Dijkstra field D(x,y) per (occ_version, goal, clr).',
+      '2. Descend D to extract polyline, then run C99 string_pull_c (~200× faster LOS shortcutting) to get minimal any-angle turning segments.',
+      '3. Rasterize a 0.16 m bounding-box tube via per-segment bbox slicing (25× faster than full-maze mgrid on 51×51).',
+      '4. Call plan_route_c via ctypes: open-addressing 64-bit hash map (70% load factor) + contiguous Node pool + binary min-heap searches exact eps=1.00 optimal continuous trajectories.'
+    ],
+    guards: [
+      '28–35× speedup (1,648 ms → 27–52 ms) eliminated multi-second latency spikes and made eps=1.00 exact optimal planning real-time.',
+      'Enforced an 8.5 cm intermediate fallback clearance floor (never blindly dropping to 6 cm), yielding 0 collisions and 0 <7 cm breaches across 48 CRN episodes.',
+      'Local plan repair (_local_repair) rejoins 30 ticks ahead in <10 ms whenever cruise drift exceeds 3 cm.'
+    ],
+    impact: 'Beats Manhattan reference by 25–43% on every maze (SPL 1.000 across all 16 live runs); worst live peak fell 2,287 ms → 190 ms.',
+    flow: { row: 0, col: 3 }
+  },
+  {
+    id: 'dock', num: '07', cat: 'ctrl', badge: 'v4 (NEW • 776×)', labIdx: 5,
+    title: 'C99 5 mm Micro-Docking (micro_dock_c) + 3-DOF Kalman Goal Servo',
+    short: '5mm Dock + Kalman',
+    file: 'astar_c.c, agent.py',
+    metric: '0.06–2.1 ms • 0 noplan',
+    problem: 'In v3, aim_yaw_tol = 0.024 < TURN/2 (0.030 rad) created unreachable heading dead zones (CHECKIN-noplan on 41×41), the 1 cm A* hash collapsed sub-cm goals, and a 7-frame sliding median caused 138-tick approach churn on 51×51.',
+    intuition: 'Inside 0.45 m, drop the tube/geodesic completely and run a dedicated 5 mm C99 8-action Micro-A* kernel with a mathematically guaranteed reachable yaw floor (≥ 0.032 rad), fed by a smooth inverse-variance 3-DOF Kalman goal filter with plan-endpoint hysteresis.',
+    math: [
+      'Pigeonhole reachability theorem:  ∃ n ∈ ℤ with |wrap(θ₀ + n·0.06 − θ_g)| ≤ tol  ∀θ₀  ⟺  tol ≥ 0.030 rad',
+      'Admissible micro-dock heuristic:  h = max( max(‖p − g‖ − ptol, 0)/0.03,  max(|Δθ| − ytol, 0)/0.06 )',
+      '3-DOF Kalman Goal Filter:  P⁻ = P + Q,   K = P⁻ / (P⁻ + R_meas),   g⁺ = g + K·wrap(z − g)',
+      '  DVO σ_xy = 4mm + 0.02·d + 0.025·rmse;   RootSIFT σ_xy = 5mm + 0.025·d + 0.45·err/√(inl/20)'
+    ],
+    steps: [
+      '1. Within 0.40 m, measure goal-relative pose via live→target DVO-SE2 (dz = +0.048 m, ~4 ms) with automatic RootSIFT lock/fallback.',
+      '2. Gate outliers (>6 cm or >0.12 rad innovation) and fuse into 3-DOF Kalman state (gx, gy, gth); tiny process noise Q=(2.5mm, 2.5mm, 4mrad) lets closer sharp frames smoothly refine far ones.',
+      '3. Plan-endpoint hysteresis: ONLY clear plan_actions if the active plan\'s endpoint now misses the filtered goal by >1.4 cm or >0.030 rad — eliminating mid-maneuver replan churn!',
+      '4. Call C99 micro_dock_c (5 mm hash, all 8 actions including B / B+L / B+R parallel-parking arcs, eff_yaw_tol ≥ 0.0315 rad). If plen == 0 while live direct differs by 1–3 mm, run a 4 mm instantaneous touch-up.'
+    ],
+    guards: [
+      'Enforced eff_yaw_tol = max(yaw_tol, 0.5*TURN + 0.0015) inside planner.micro_dock() so no caller can ever trigger an unreachable yaw timeout.',
+      'Allows stepping strictly away from a wall (c_val > cur_c) if the robot starts slightly inside clr.',
+      'Check-in still requires live direct photo confirmation (hypot(rel) ≤ 8.5 mm & |rel_yaw| ≤ 0.034 rad) — never checks in on stale state.'
+    ],
+    impact: '9 mm lateral touch-up dropped 46.6 ms (timeout) → 0.06 ms (60 nodes, 1.87 mm); 51×51 live approach dropped 138 → 58 ticks; 0 CHECKIN-noplan across all 4 live runs & 48/48 CRN.',
+    flow: { row: 1, col: 2 }
+  },
+  {
+    id: 'recov', num: '08', cat: 'ctrl', badge: 'v3 + v4 Safety', labIdx: 4,
+    title: 'Early-Fork Wall Verification & Dormant 360° Global Recovery',
+    short: 'Verify + 360° Recov',
+    file: 'agent.py',
+    metric: '0ms healthy • 177ms snap',
+    problem: 'Partially explored mazes leave weak/unobserved wall slots along shortcuts (like 31×31), while severe unmodeled collisions or sensor blackouts can kidnap an EKF beyond ±0.3 rad local search.',
+    intuition: 'Verify uncertain walls proactively at 1.85 m so detours happen before entering dead ends, back away immediately on blind wall contact, and keep a dormant 360° global relocalizer that costs 0.00 ms when healthy but snaps back from arbitrary kidnapping after 3 rejected ticks.',
+    math: [
+      'Wall slot voting (range ≤ 1.85 m):  hit if |p_⊥ − w_⊥| < 3.2 cm & |p_∥ − w_∥| < 8 cm',
+      '  confirm wall if hits ≥ 25 ∧ hits > 2.5·misses;  confirm free if misses ≥ 25 ∧ misses > 2.5·hits',
+      'Global recovery acceptance gate:  EKF (n ≥ 28, rms < 1.8, frac ≥ 0.55) ∧ Raycast (med_err < 6.5 cm, inliers ≥ 65%)'
+    ],
+    steps: [
+      '1. Online wall verification (_verify_walls): project live depth rays within 1.85 m onto unverified/optimistic wall slots; on confirmation, update occ, clear geo cache, rebuild Clearance/MapField, and replan immediately.',
+      '2. Wall-contact safeguard: if len(q) < 15 (nose pressed against wall), revert forward prediction and issue Action.BACKWARD (up to 6 ticks) instead of dead-reckoning through walls.',
+      '3. Dormant Global Recovery (_global_recover): triggers ONLY when rej_streak ≥ 3. Extracts 360° lattice heading peaks (+ 90° cardinal multiples), scores nearby open cells (1.6 m radius; full map if streak ≥ 6) with 48-ray range_profile.',
+      '4. Refines top-6 hypotheses via loose-prior EKF and verifies full-scan raycast consistency before snapping pose and replanning.'
+    ],
+    guards: [
+      'Zero compute overhead (0.00 ms) during all healthy ticks — never slows down nominal navigation.',
+      'Dual EKF + raycast consistency gate prevents false-positive relocalization into look-alike corridors.',
+      'Early-fork 1.85 m verification caught 31×31 wall (8,27) 77 ticks earlier in v3 and verified both (8,27) & (11,26) cleanly in v4.'
+    ],
+    impact: 'Verified on vis_nav_sim synthetic kidnappings: +57 cm / +125° → 0.24 cm / 0.15° (177 ms); 180° spin → 0.01 cm / 0.18° (154 ms).',
+    flow: { row: 1, col: 3 }
+  }
+];
+
+let activeAlgoCat = 'all';
+let activeAlgoId = 'depth';
+let algoFlowBoxes = [];
+
+function selectAlgoCat(cat) {
+  activeAlgoCat = cat;
+  const visible = ALGORITHMS.filter(a => cat === 'all' || a.cat === cat);
+  if (!visible.some(a => a.id === activeAlgoId) && visible.length) activeAlgoId = visible[0].id;
+  renderAlgos();
+}
+
+function selectAlgo(id) {
+  activeAlgoId = id;
+  renderAlgos();
+}
+
+function jumpToLab(labIdx) {
+  switchTab('concept');
+  selectStage(labIdx);
+}
+
+function renderAlgos() {
+  document.getElementById('algo-cat-pills').innerHTML = ALGO_CATS.map(c => `
+    <button class="algo-cat px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer transition"
+            aria-pressed="${c.id === activeAlgoCat}" onclick="selectAlgoCat('${c.id}')">${c.label}</button>
+  `).join('');
+
+  const list = ALGORITHMS.filter(a => activeAlgoCat === 'all' || a.cat === activeAlgoCat);
+  document.getElementById('algo-list').innerHTML = list.map(a => `
+    <button class="algo-card w-full text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] cursor-pointer transition space-y-1"
+            aria-selected="${a.id === activeAlgoId}" onclick="selectAlgo('${a.id}')">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-mono font-bold text-[var(--primary)]">ALGO ${a.num} • ${a.file}</span>
+        <span class="px-1.5 py-0.5 rounded text-xs font-mono border border-[var(--border)] text-[var(--muted-foreground)]">${a.badge}</span>
+      </div>
+      <div class="text-xs sm:text-sm font-bold leading-snug">${a.title}</div>
+      <div class="text-xs font-mono text-[var(--success)]">${a.metric}</div>
+    </button>
+  `).join('');
+
+  const a = ALGORITHMS.find(x => x.id === activeAlgoId) || ALGORITHMS[0];
+  document.getElementById('algo-detail').innerHTML = `
+    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--card-border)] pb-3">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[var(--primary)] text-[var(--primary-foreground)]">ALGO ${a.num}</span>
+          <span class="text-xs font-mono text-[var(--link)]">${a.file}</span>
+          <span class="px-2 py-0.5 rounded text-xs font-mono border border-[var(--border)] text-[var(--success)]">${a.metric}</span>
+        </div>
+        <h3 class="text-base sm:text-lg font-bold">${a.title}</h3>
+      </div>
+      <button onclick="jumpToLab(${a.labIdx})" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer shrink-0">Try Interactive Lab →</button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm">
+      <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)] space-y-1">
+        <div class="text-xs font-semibold uppercase tracking-wide text-[var(--warning)]">Problem Solved</div>
+        <p class="m-0 leading-relaxed">${a.problem}</p>
+      </div>
+      <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)] space-y-1">
+        <div class="text-xs font-semibold uppercase tracking-wide text-[var(--primary)]">Core Idea / Method</div>
+        <p class="m-0 leading-relaxed">${a.intuition}</p>
+      </div>
+    </div>
+
+    <div class="p-3.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] space-y-1.5">
+      <div class="text-xs font-semibold uppercase tracking-wide text-[var(--primary)]">Mathematical Formulation</div>
+      <pre class="m-0 text-xs font-mono leading-relaxed overflow-x-auto whitespace-pre-wrap text-[var(--foreground)]">${a.math.join('\n')}</pre>
+    </div>
+
+    <div class="space-y-1.5">
+      <div class="text-xs font-semibold uppercase tracking-wide text-[var(--foreground)]">Step-by-Step Algorithm</div>
+      <ol class="space-y-1.5 m-0 p-0 list-none text-xs sm:text-sm">
+        ${a.steps.map(s => `<li class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] leading-relaxed">${s}</li>`).join('')}
+      </ol>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+      <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)] space-y-1.5">
+        <div class="font-semibold uppercase tracking-wide text-[var(--warning)]">Edge Cases &amp; Engineering Guards</div>
+        <ul class="list-disc pl-4 space-y-1 m-0 leading-relaxed">${a.guards.map(g => `<li>${g}</li>`).join('')}</ul>
+      </div>
+      <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)] space-y-1.5">
+        <div class="font-semibold uppercase tracking-wide text-[var(--success)]">Verified Measured Impact</div>
+        <p class="m-0 text-xs sm:text-sm leading-relaxed font-medium">${a.impact}</p>
+      </div>
+    </div>
+  `;
+
+  drawAlgoFlow();
+}
+
+function drawAlgoFlow() {
+  const canvas = document.getElementById('algo-flow-canvas');
+  if (!canvas || activeTab !== 'algos') return;
+  const { ctx, w, h } = sizeCanvas(canvas);
+  const T = getThemeColors();
+  ctx.fillStyle = T.content; ctx.fillRect(0, 0, w, h);
+
+  const padX = 16, labelW = 86;
+  const availW = w - padX * 2 - labelW;
+  const gapX = 18;
+  const boxW = Math.max(96, (availW - gapX * 3) / 4);
+  const boxH = 66;
+  const rowY = [24, 122];
+
+  // Row lane labels
+  ctx.fillStyle = T.muted; ctx.font = 'bold 11px monospace';
+  ctx.fillText('OFFLINE', padX, rowY[0] + 28);
+  ctx.font = '10px monospace';
+  ctx.fillText('(prepare)', padX, rowY[0] + 44);
+
+  ctx.fillStyle = T.primary; ctx.font = 'bold 11px monospace';
+  ctx.fillText('ONLINE', padX, rowY[1] + 28);
+  ctx.font = '10px monospace';
+  ctx.fillText('(per tick)', padX, rowY[1] + 44);
+
+  // Subtle horizontal divider between offline & online
+  ctx.strokeStyle = T.border; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(padX, 105); ctx.lineTo(w - padX, 105); ctx.stroke(); ctx.setLineDash([]);
+
+  // Compute box coordinates for all 8 algorithms
+  algoFlowBoxes = ALGORITHMS.map(a => {
+    const x = padX + labelW + a.flow.col * (boxW + gapX);
+    const y = rowY[a.flow.row];
+    return { id: a.id, algo: a, x, y, w: boxW, h: boxH };
+  });
+
+  const byId = Object.fromEntries(algoFlowBoxes.map(b => [b.id, b]));
+  const drawArrow = (x1, y1, x2, y2, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - 6 * Math.cos(ang - 0.45), y2 - 6 * Math.sin(ang - 0.45));
+    ctx.lineTo(x2 - 6 * Math.cos(ang + 0.45), y2 - 6 * Math.sin(ang + 0.45));
+    ctx.closePath(); ctx.fill();
+  };
+
+  // Horizontal chain arrows within Offline (row 0) and Online (row 1)
+  const chains = [
+    ['dvo', 'slam'], ['slam', 'target'], ['target', 'astar'],
+    ['depth', 'ekf'], ['ekf', 'dock'], ['dock', 'recov']
+  ];
+  for (const [u, v] of chains) {
+    const bu = byId[u], bv = byId[v];
+    const hot = u === activeAlgoId || v === activeAlgoId;
+    drawArrow(bu.x + bu.w, bu.y + bu.h / 2, bv.x - 2, bv.y + bv.h / 2, hot ? T.primary : T.muted);
+  }
+  // Cross-links from Offline map & plan down to Online EKF & Dock
+  drawArrow(byId.slam.x + byId.slam.w / 2, byId.slam.y + byId.slam.h, byId.ekf.x + byId.ekf.w / 2, byId.ekf.y - 2, T.c1);
+  drawArrow(byId.astar.x + byId.astar.w / 2, byId.astar.y + byId.astar.h, byId.recov.x + byId.recov.w / 2, byId.recov.y - 2, T.c3);
+
+  // Draw boxes
+  for (const b of algoFlowBoxes) {
+    const sel = b.id === activeAlgoId;
+    const catDim = activeAlgoCat !== 'all' && b.algo.cat !== activeAlgoCat;
+    ctx.save();
+    if (catDim && !sel) ctx.globalAlpha = 0.42;
+    ctx.fillStyle = T.card;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    if (sel) {
+      ctx.save(); ctx.globalAlpha = 0.16; ctx.fillStyle = T.primary; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.restore();
+    }
+    ctx.strokeStyle = sel ? T.primary : T.border;
+    ctx.lineWidth = sel ? 2.4 : 1.2;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+    ctx.fillStyle = sel ? T.primary : T.muted;
+    ctx.font = 'bold 10px monospace';
+    ctx.fillText(`ALGO ${b.algo.num} • ${b.algo.file.split(',')[0]}`, b.x + 8, b.y + 17);
+    ctx.fillStyle = T.fg;
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText(b.algo.short, b.x + 8, b.y + 36);
+    ctx.fillStyle = T.success;
+    ctx.font = '10px monospace';
+    ctx.fillText(b.algo.metric.split('•')[0].trim(), b.x + 8, b.y + 54);
+    ctx.restore();
+  }
+}
+
+document.getElementById('algo-flow-canvas').addEventListener('click', (ev) => {
+  const rect = ev.currentTarget.getBoundingClientRect();
+  const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+  const hit = algoFlowBoxes.find(b => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
+  if (hit) {
+    if (activeAlgoCat !== 'all' && hit.algo.cat !== activeAlgoCat) activeAlgoCat = 'all';
+    selectAlgo(hit.id);
+  }
+});
+
+function drawAll() {
+  if (activeTab === 'grids') drawMaze();
+  if (activeTab === 'versions') drawVersionCharts();
+  if (activeTab === 'algos') drawAlgoFlow();
+  if (activeTab === 'concept') drawLab();
+  if (activeTab === 'bench') drawBenchCharts();
+}
+
+// ==================== INIT & LIVE THEME SYNC ====================
+renderGridPills();
+renderVersionPills();
+renderVersionCards();
+renderEvoMetricPills();
+renderAlgos();
+renderStageButtons();
+renderMatrix();
+selectGrid(3);   // Open on flagship 51x51 neon_v4
+selectStage(5);  // Open Concept tab on the new Discrete Yaw Lattice & Micro-Dock Lab
+
+window.addEventListener('resize', drawAll);
+window.addEventListener('themechange', drawAll);
+</script>
+</body>
+</html>
