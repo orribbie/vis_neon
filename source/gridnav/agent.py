@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import time
 from pathlib import Path
 
@@ -155,27 +156,85 @@ def mission_file(cache_dir: Path, profile: str = DEFAULT_PROFILE) -> Path:
     return Path(cache_dir) / name
 
 
+def _sha256(path: Path) -> str:
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def build_key(data_dir: Path, size: int | None, passes: int, clean: bool) -> dict:
+    """What a cached map depends on: build parameters + hashes of the downloaded inputs."""
+    return {"version": 1, "size": "auto" if size is None else int(size), "passes": int(passes),
+            "clean": bool(clean), "data": BM.data_hashes(data_dir)}
+
+
+def _cfg_key(cfg: dict) -> str:
+    import hashlib
+    return hashlib.sha256(json.dumps(cfg, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def _diff_keys(a: dict | None, b: dict) -> str:
+    if a is None:
+        return "no build key (legacy cache)"
+    bad = [k for k in sorted(set(a) | set(b)) if k != "data" and a.get(k) != b.get(k)]
+    out = [f"{k}: cached {a.get(k)!r} != requested {b.get(k)!r}" for k in bad]
+    da, db = a.get("data", {}), b.get("data", {})
+    out += [f"{f} changed" for f in sorted(set(da) | set(db)) if da.get(f) != db.get(f)]
+    return "; ".join(out) or "?"
+
+
+def _map_fields(z):
+    occ, known, off = z["occ"], z["known"], tuple(int(v) for v in z["offset"])
+    if "spawn_canvas" in z.files:
+        sc = tuple(int(v) for v in z["spawn_canvas"])
+    elif "occ_canvas" in z.files:
+        sc = ((int(z["occ_canvas"].shape[0]) - 1) // 2,) * 2
+    else:
+        sc = BM.SPAWN_CELL
+    return occ, known, off, sc
+
+
 def prepare(data_dir: Path, cache_dir: Path, *, verbose=True, profile: str = DEFAULT_PROFILE,
             size: int | None = None, passes: int = 2, clean: bool = True):
     """Map, start, goal and plan for an exploration dataset (cached in cache_dir).
 
     size=None (default) infers the maze size: build at BM.AUTO_BUILD_SIZE, then crop to the
-    smallest size whose outer wall is observed (BM.infer_size). An int forces that size."""
+    smallest size whose outer wall is observed (BM.infer_size). An int forces that size.
+
+    Cache validity: the map npz stores build_key() (size mode, passes, clean, sha256 of
+    target.jpg and every data_info.json); the mission stores the same key plus the map's
+    sha256 and a hash of the profile settings. Any mismatch rebuilds (the old map is kept as
+    gridnav-map.stale.npz). A legacy map without a key is reused only when --size is given
+    explicitly and equals its maze_size (with a warning). The data are checked
+    (BM.preflight) before any build, and a new map is only written to gridnav-map.npz after
+    the goal has been localized on it (temp file + atomic rename)."""
+    say = print if verbose else (lambda *a, **k: None)
     cfg = PROFILES[profile]
     clearance = cfg["clearance"]
     data_dir, cache_dir = Path(data_dir), Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
     map_path = cache_dir / "gridnav-map.npz"
+    tmp_map = cache_dir / "gridnav-map.tmp.npz"
+    key = build_key(data_dir, size, passes, clean)
+    legacy = False
+    map_src = None                                  # npz the goal/optimistic steps read
     if map_path.exists():
         z = np.load(map_path)
-        occ, known, off = z["occ"], z["known"], tuple(int(v) for v in z["offset"])
-        if "spawn_canvas" in z.files:
-            sc = tuple(int(v) for v in z["spawn_canvas"])
-        elif "occ_canvas" in z.files:
-            sc = ((int(z["occ_canvas"].shape[0]) - 1) // 2,) * 2
+        stored = json.loads(str(z["build_key"])) if "build_key" in z.files else None
+        if stored == key:
+            map_src = map_path
+        elif stored is None and size is not None and "maze_size" in z.files \
+                and int(z["maze_size"]) == int(size) and int(z["occ"].shape[0]) == int(size):
+            legacy = True
+            map_src = map_path
+            say(f"WARNING: reusing legacy map {map_path} (no build key; maze_size {size} matches "
+                "--size, data hashes unverified). Delete it to force a rebuild.", flush=True)
         else:
-            sc = BM.SPAWN_CELL
+            say(f"cached map rejected: {_diff_keys(stored, key)}; rebuilding", flush=True)
+    if map_src is not None:
+        occ, known, off, sc = _map_fields(np.load(map_src))
     else:
+        pf = BM.preflight(data_dir)                 # raises before any cache file is touched
+        say(f"data preflight ok: target {pf['target_shape']}, trajectories {pf['trajs']}", flush=True)
         t0 = time.time()
         if size is None:
             res = BM.build_auto(data_dir, passes=passes, verbose=verbose, clean=clean)
@@ -183,33 +242,59 @@ def prepare(data_dir: Path, cache_dir: Path, *, verbose=True, profile: str = DEF
             res = BM.build(data_dir, passes=passes, verbose=verbose, size=size, clean=clean)
         occ, known, off = res["occ"], res["known"], res["offset"]
         sc = res["spawn_canvas"]
-        BM.save(res, map_path)
-        if verbose:
-            print(f"map built in {time.time()-t0:.0f}s (maze size {occ.shape[0]}x{occ.shape[1]}"
-                  f"{', inferred' if size is None else ', forced by --size'})", flush=True)
+        BM.save(res, tmp_map, build_key=key)
+        map_src = tmp_map
+        say(f"map built in {time.time()-t0:.0f}s (maze size {occ.shape[0]}x{occ.shape[1]}"
+            f"{', inferred' if size is None else ', forced by --size'})", flush=True)
+    try:
+        return _prepare_mission(data_dir, cache_dir, map_path, map_src, key, legacy, occ, known,
+                                off, sc, profile, cfg, clearance, verbose, say)
+    finally:
+        if tmp_map.exists():                        # goal localization failed: leave no map
+            tmp_map.unlink()
+
+
+def _prepare_mission(data_dir, cache_dir, map_path, map_src, key, legacy, occ, known, off, sc,
+                     profile, cfg, clearance, verbose, say):
     r0, c0 = off
     start = (G.CELL * (sc[1] - c0), G.CELL * (sc[0] - r0), 0.0)
     mission_path = mission_file(cache_dir, profile)
-    if mission_path.exists():
+    cfg_key = _cfg_key(cfg)
+    if mission_path.exists() and map_src == map_path:
         m = json.loads(mission_path.read_text())
-        if m.get("clearance") == clearance and tuple(m["start"]) == tuple(start):
+        if legacy:
+            valid = "build_key" not in m or m.get("build_key") == key
+        else:
+            valid = (m.get("build_key") == key and m.get("map_sha256") == _sha256(map_path)
+                     and m.get("cfg_key") == cfg_key)
+        if valid and m.get("clearance") == clearance and tuple(m["start"]) == tuple(start):
             plan_occ = occ.copy()
             for r, c in m.get("optimistic_opened", []):
                 plan_occ[r, c] = 0.0
             m["occ"], m["known"], m["profile"] = plan_occ, known, profile
             return m
+        say(f"cached mission {mission_path.name} is stale for this map/profile; recomputing", flush=True)
     img = cv2.imread(str(data_dir / "target.jpg"))
-    if cfg.get("visual_target_refine") and map_path.exists():
-        tg = TG.localize_visual(occ, img, map_path, data_dir, verbose=verbose)
+    if img is None:
+        raise FileNotFoundError(f"{data_dir / 'target.jpg'} is missing or unreadable")
+    if cfg.get("visual_target_refine") and map_src.exists():
+        tg = TG.localize_visual(occ, img, map_src, data_dir, verbose=verbose)
     else:
         tg = TG.localize(occ, img)
     goal = tuple(float(v) for v in tg["pose"])
+    if len(goal) != 3 or not all(math.isfinite(v) for v in goal):
+        raise RuntimeError(f"goal localization failed (pose {goal}); map not cached")
+    if map_src != map_path:                         # goal found: publish the new map atomically
+        if map_path.exists():
+            os.replace(map_path, map_path.with_name("gridnav-map.stale.npz"))
+        os.replace(map_src, map_path)
+        map_src = map_path
     plan_occ = occ.copy()
     optimistic_opened = []
     opt_llr = cfg.get("optimistic_llr")
-    if opt_llr and opt_llr > 0 and map_path.exists():
+    if opt_llr and opt_llr > 0 and map_src.exists():
         from . import quality as Q
-        z_map = np.load(map_path)
+        z_map = np.load(map_src)
         if all(k in z_map.files for k in ("hit", "miss", "occ_canvas")):
             for _ in range(5):
                 ref = Q.oracle_steps(plan_occ, start, tg["cell"], goal[2])
@@ -240,8 +325,12 @@ def prepare(data_dir: Path, cache_dir: Path, *, verbose=True, profile: str = DEF
          "visual_target": tg.get("visual"),
          "clearance": clearance, "plan_ticks": p.get("ticks"), "actions": p.get("actions"),
          "poses": p.get("poses"), "route": p.get("route"), "profile": profile,
-         "optimistic_opened": optimistic_opened}
-    mission_path.write_text(json.dumps(m))
+         "optimistic_opened": optimistic_opened,
+         "maze_size": int(occ.shape[0]), "build_key": key, "map_sha256": _sha256(map_path),
+         "cfg_key": cfg_key}
+    tmp_mission = mission_path.with_name(mission_path.name + ".tmp")
+    tmp_mission.write_text(json.dumps(m))
+    os.replace(tmp_mission, mission_path)
     if verbose:
         print(f"mission: start {start} goal {np.round(goal, 3)} plan {p.get('ticks')} ticks", flush=True)
     m["occ"], m["known"], m["profile"] = plan_occ, known, profile
