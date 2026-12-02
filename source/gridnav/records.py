@@ -53,26 +53,29 @@ def trace_stats(run_dir: Path, occ) -> dict:
     r = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     if not r:
         return {}
-    near = next((x["tick"] for x in r if x["dg"] < APPROACH), None)
+    near = next((x["tick"] for x in r if x.get("dg", math.inf) < APPROACH), None)
     poses = np.array([x["pose"] for x in r])
     clear = PL.Clearance(occ).at_many(poses[:, 0], poses[:, 1])
     split = near if near is not None else len(r)
-    last, g0 = r[-1], r[0]["goal"]
+    with_goal = [x for x in r if "goal" in x]   # wall_backup records carry no dg/goal
+    last = r[-1]
+    g0 = with_goal[0]["goal"] if with_goal else None
+    g1 = with_goal[-1]["goal"] if with_goal else None
     direct = last.get("direct")
     return {
         "ticks": len(r) - 1,
-        "final_action": str(last["action"]),
+        "final_action": str(last.get("action")),
         "tick_reach_approach": near,
         "approach_ticks": None if near is None else len(r) - 1 - near,
         "replans": sum("replan" in x for x in r),
         "replans_approach": sum("replan" in x for x in r[split:]),
-        "localisation_rejected": sum(bool(x["loc"].get("rejected")) for x in r),
+        "localisation_rejected": sum(bool(x.get("loc", {}).get("rejected")) for x in r),
         "fallback_turns": sum(bool(x.get("fallback")) for x in r),
         "photo_frames": sum("direct" in x for x in r),
         "photo_estimate_at_checkin_cm": None if direct is None else
             round(100 * math.hypot(direct[0], direct[1]), 2),
         "photo_yaw_at_checkin_deg": None if direct is None else round(math.degrees(direct[2]), 2),
-        "goal_shift_cm": round(100 * math.hypot(last["goal"][0] - g0[0], last["goal"][1] - g0[1]), 2),
+        "goal_shift_cm": None if g0 is None else round(100 * math.hypot(g1[0] - g0[0], g1[1] - g0[1]), 2),
         "min_clearance_route_cm": round(100 * float(clear[:split].min()), 1) if split else None,
         "min_clearance_approach_cm": round(100 * float(clear[split:].min()), 1) if split < len(r) else None,
     }
