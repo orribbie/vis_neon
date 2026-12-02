@@ -196,12 +196,16 @@ def assess(data_dir: Path, cache_dir: Path, m: dict) -> dict:
                     and int(vt.get("vis_inliers") or 0) >= VIS_VERIFY_INLIERS
                     and float(vt.get("vis_shift_cm", float("inf"))) < VIS_VERIFY_SHIFT_CM)
     cost_ok = m["goal_cost"] <= MAX_GOAL_COST
-    downgrade = (not cost_ok and vis_verified and gm >= MIN_GOAL_MARGIN
-                 and m["goal_cost"] <= MAX_GOAL_COST_VIS)
+    cost_downgrade = (not cost_ok and vis_verified and gm >= MIN_GOAL_MARGIN
+                      and m["goal_cost"] <= MAX_GOAL_COST_VIS)
     check("goal match cost", cost_ok, round(m["goal_cost"], 3),
-          f"{MAX_GOAL_COST} (vis-verified warn <= {MAX_GOAL_COST_VIS})" if downgrade else MAX_GOAL_COST,
-          hard=not downgrade)
-    check("goal match margin", gm >= MIN_GOAL_MARGIN, round(gm, 2), MIN_GOAL_MARGIN)
+          f"{MAX_GOAL_COST} (vis-verified warn <= {MAX_GOAL_COST_VIS})" if cost_downgrade else MAX_GOAL_COST,
+          hard=not cost_downgrade)
+    margin_ok = gm >= MIN_GOAL_MARGIN
+    margin_downgrade = not margin_ok and vis_verified and cost_ok
+    check("goal match margin", margin_ok, round(gm, 2),
+          f"{MIN_GOAL_MARGIN} (vis-verified warn)" if margin_downgrade else MIN_GOAL_MARGIN,
+          hard=not margin_downgrade)
     check("goal match margin (look-alike place)", gm >= WARN_GOAL_MARGIN, round(gm, 2),
           WARN_GOAL_MARGIN, hard=False)
     if ref is not None and all(k in z.files for k in ("hit", "miss", "occ_canvas")):
