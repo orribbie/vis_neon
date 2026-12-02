@@ -60,7 +60,9 @@ def main():
     def served(img):        # the server sends JPEG frames
         return cv2.imdecode(np.frombuffer(world.jpeg(img), np.uint8), cv2.IMREAD_COLOR)
 
-    agent = GridNavAgent(m, run_dir, max_ticks=3000, profile=a.profile)
+    from gridnav import quality as Q
+    ref = Q.oracle_steps(m["occ"], m["start"], m["goal_cell"], m["goal"][2])   # map-based, not ground truth
+    agent = GridNavAgent(m, run_dir, max_ticks=3000, profile=a.profile, ref_ticks=ref)
     agent.setup(SimpleNamespace(targets=[served(t) for t in world.targets()]))
     frame = served(world.initial_frame())
     status = "budget"

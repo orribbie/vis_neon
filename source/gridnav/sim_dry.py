@@ -70,7 +70,7 @@ def main(argv=None):
         shift_ang = rng.uniform(0, 2 * math.pi)
         true_goal = np.array(m["goal"], float) + np.array([a.goal_shift * math.cos(shift_ang),
                                                            a.goal_shift * math.sin(shift_ang), 0.0])
-        ag = SimAgent(m, None, max_ticks=max_ticks, profile=a.profile)
+        ag = SimAgent(m, None, max_ticks=max_ticks, profile=a.profile, ref_ticks=ref)
         ag.setup(None)
         ag.rng = rng
         ag.true_goal = true_goal

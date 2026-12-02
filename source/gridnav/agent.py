@@ -118,6 +118,25 @@ PROFILES = {
                     use_micro_dock_c=True, visual_target_refine=True,
                     global_recovery=True),
 }
+# neon_v4 + robustness fixes (2026-12 audit). Map/goal/plan are identical to neon_v4; only the
+# arrival logic differs:
+#  * confirm_wiggle: inside the 30-tick photo-confirm window, when the planner has nothing left
+#    to do (already inside the aim tolerance of the map goal), take a small viewpoint-changing
+#    in-place turn (L, R, R, L: yaw within +-0.06 rad) instead of the map-only CHECKIN-noplan;
+#    the map-only check-in stays as the final fallback after the window.
+#  * confirm_by_ticks: the 30-tick confirm window counts every tick once opened (neon_v4 counts
+#    only ticks that are map-arrived, so re-docking between them made it ~3x longer).
+#  * map_final_pos_tol: after the window, a photo-less (map-only) check-in happens only within
+#    1.5 cm of the map goal or via CHECKIN-noplan at the aim tolerance (not anywhere <= 5 cm).
+#  * spl_exit: given the mission's reference ticks, check in on the map tolerances
+#    (dg <= GOAL_POS_TOL, dyaw <= GOAL_YAW_TOL: 5 cm / 4 deg, inside the 10 cm / 10 deg top tier)
+#    once photo servoing has run spl_servo_ticks without meeting its tight tolerance, or once
+#    ticks > spl_ref_frac * ref / 0.95 (the SPL 0.95 tier is about to be lost) and the goal
+#    is photo-confirmed (or the confirm window is spent).
+PROFILES["opus_v5"] = dict(PROFILES["neon_v4"], confirm_wiggle=True, confirm_by_ticks=True,
+                           map_final_pos_tol=0.015,
+                           spl_exit=True, spl_servo_ticks=60, spl_ref_frac=0.90)
+_WIGGLE = (int(Action.LEFT), int(Action.RIGHT), int(Action.RIGHT), int(Action.LEFT))
 DEFAULT_PROFILE = "v1"
 REJOIN_AHEAD = 30           # local repair: rejoin the current plan this many actions ahead
 REJOIN_NODES = 40_000       # node budget of a local repair (~0.05-0.3 s); else full replan
@@ -259,7 +278,7 @@ def _prepare_mission(data_dir, cache_dir, map_path, map_src, key, legacy, occ, k
     r0, c0 = off
     start = (G.CELL * (sc[1] - c0), G.CELL * (sc[0] - r0), 0.0)
     mission_path = mission_file(cache_dir, profile)
-    cfg_key = _cfg_key(cfg)
+    cfg_key = _cfg_key(dict(cfg, _clib=PL._ASTAR_LIB is not None))   # C and Python plans differ slightly
     if mission_path.exists() and map_src == map_path:
         m = json.loads(mission_path.read_text())
         if legacy:
@@ -339,8 +358,9 @@ def _prepare_mission(data_dir, cache_dir, map_path, map_src, key, legacy, occ, k
 
 class GridNavAgent(Agent):
     def __init__(self, mission: dict, run_dir: Path | None = None, *, max_ticks: int = 790,
-                 log=print, target_img=None, profile: str | None = None):
+                 log=print, target_img=None, profile: str | None = None, ref_ticks: int | None = None):
         self.m = mission
+        self.ref_ticks = ref_ticks          # scorer-style reference route (ticks), for spl_exit
         self.profile = profile or mission.get("profile", DEFAULT_PROFILE)
         self.cfg = PROFILES[self.profile]
         self.target_img = target_img
@@ -373,6 +393,8 @@ class GridNavAgent(Agent):
         self.mpc_steps = 0
         self.confirm_used = 0       # ticks spent waiting for a photo confirmation of arrival
         self.confirming = False
+        self.confirm_t0 = 0         # tick the confirm window opened (confirm_by_ticks)
+        self.wiggle_n = 0           # confirm_wiggle moves taken (opus_v5)
         self.servo_ticks = 0        # ticks since the first goal-photo measurement
         self.blind_streak = 0       # consecutive ticks with nose against a wall (len(q) < 15)
         self.rej_streak = 0         # consecutive rejected/high-RMS localization ticks (dormant recovery)
@@ -585,6 +607,13 @@ class GridNavAgent(Agent):
             self.goal = new
             if moved > (0.015 if self.cfg.get("use_dvo_servo") else 0.01):
                 self.plan_actions = []          # force a replan toward the corrected goal
+
+    def _confirm_spent(self) -> int:
+        """Photo-confirm window used so far: arrived ticks (v1p..neon_v4) or, with
+        confirm_by_ticks (opus_v5), every tick since the window opened."""
+        if self.cfg.get("confirm_by_ticks") and self.confirming:
+            return self.ticks - self.confirm_t0
+        return self.confirm_used
 
     def _relaxed(self):
         tight = self.cfg.get("tight_ticks")
@@ -1154,6 +1183,14 @@ class GridNavAgent(Agent):
         self.k = best[1] + 1
         return self.plan_actions[best[1]]
 
+    def _wiggle_action(self) -> int:
+        """Next small viewpoint-changing move of the confirm window: L, R, R, L (in place, so
+        the position is unchanged and yaw stays within one 0.06 rad turn step of the start,
+        and re-docking to the 6 mm aim afterwards costs at most one turn)."""
+        a = _WIGGLE[self.wiggle_n % len(_WIGGLE)]
+        self.wiggle_n += 1
+        return a
+
     def act(self, obs):
         pose_pre, cov_pre = self.tr.pose.copy(), self.tr.cov.copy()
         if self.last is not None:
@@ -1205,15 +1242,29 @@ class GridNavAgent(Agent):
         elif self.goal_meas:
             # photos seen before but not now: require the tighter map-based tolerance
             arrived = dg <= servo_pos_tol and dyaw <= self.cfg["servo_yaw_tol"]
-        elif arrived and self.confirm_used < self.cfg.get("confirm_ticks", 0):
+        elif arrived and self._confirm_spent() < self.cfg.get("confirm_ticks", 0):
             # map says arrived but no photo has confirmed it: keep closing in on the map goal
             # (new viewpoints) while the photo matcher keeps trying, for a bounded number of ticks
             arrived = False
             self.confirm_used += 1
             if not self.confirming:
                 self.confirming = True
+                self.confirm_t0 = self.ticks
                 self.plan_actions = []          # replan with the tight aim tolerances
             rec["confirming"] = self.confirm_used
+        elif arrived and self.cfg.get("map_final_pos_tol") and dg > self.cfg["map_final_pos_tol"]:
+            # window spent without a photo: keep docking onto the map goal (aim tolerance) and
+            # check in via CHECKIN-noplan there, as neon_v4 does, rather than anywhere <= 5 cm
+            arrived = False
+            rec["map_final"] = True
+        if not arrived and self.cfg.get("spl_exit") and dg <= GOAL_POS_TOL and dyaw <= GOAL_YAW_TOL:
+            photo_ok = bool(self.goal_meas) or self._confirm_spent() >= self.cfg.get("confirm_ticks", 0)
+            late = bool(self.ref_ticks) and self.ticks > self.cfg["spl_ref_frac"] * self.ref_ticks / 0.95
+            if self.servo_ticks > self.cfg["spl_servo_ticks"] or (late and photo_ok):
+                rec["action"] = "CHECKIN-spl"
+                rec["spl_exit"] = "servo" if self.servo_ticks > self.cfg["spl_servo_ticks"] else "ref"
+                self.trace.append(rec)
+                return Action.CHECKIN
         if arrived or self.ticks >= self.max_ticks:
             rec["action"] = "CHECKIN"
             self.trace.append(rec)
@@ -1237,6 +1288,12 @@ class GridNavAgent(Agent):
                 if a is None:
                     a = self.plan_actions[0]
                     self.k = 1
+            elif (self.cfg.get("confirm_wiggle") and "confirming" in rec
+                  and dg <= GOAL_POS_TOL and dyaw <= GOAL_YAW_TOL):
+                # inside the photo-confirm window with nothing left to plan: change the
+                # viewpoint a little so the goal-photo matcher gets fresh views
+                a = self._wiggle_action()
+                rec["wiggle"] = self.wiggle_n
             elif dg <= GOAL_POS_TOL and dyaw <= GOAL_YAW_TOL:
                 rec["action"] = "CHECKIN-noplan"
                 self.trace.append(rec)
