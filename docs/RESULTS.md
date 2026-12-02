@@ -56,7 +56,7 @@ Identical fresh `31×31` noisy local maze (`seed=202`, 3 exploration routes, `ca
 - **RootSIFT refinement shift (geometric → refined goal), from `visual_target.vis_shift_cm` in each `gridnav-mission-neon_v4.json`:** `0.89 / 1.00 / 0.62 / 0.37 cm` on `21/31/41/51`, with `276 / 59 / 40 / 77` inliers.
   - `reranked = false` on all 4 grids (1–2 candidates checked), so the geometric winner was always kept.
   - The refinement has not been shown to resolve look-alike rooms on these grids.
-- **Ground-truth accuracy:** median arrival error `0.55 cm` on the 4-maze unseen full-RGB gauntlet (`rgb_gauntlet.py`, seeds `21:101, 31:202, 41:303, 51:404`). This bounds goal-localization plus docking error.
+- **Closed-loop RGB accuracy on unseen mazes (known occupancy):** median arrival error `0.55 cm` on the 4-maze unseen-RGB gauntlet (`rgb_gauntlet.py`, seeds `21:101, 31:202, 41:303, 51:404`), which uses ground-truth occupancy (`sim.occupancy`, `known=True`) and exercises closed-loop RGB tracking, geometric target localization (`target.localize`), planning, and docking (not full SLAM or `localize_visual`).
 - *Withdrawn:* the earlier "`0.40 cm` depth-only / `0.04 cm` joint" pre-tick-0 errors. They were measured against the refined goal itself, which is circular.
 
 ---
@@ -75,7 +75,7 @@ Identical fresh `31×31` noisy local maze (`seed=202`, 3 exploration routes, `ca
 - **Per-tick Perception + EKF Speedup:** `observe.py` `4.651 → 0.569 ms` (`8.2×`, `0.00e+00` diff); `track.py:_orient()` `5.873 → 0.146 ms` (`40.3×`, `max_eigvec_err = 3.33e-16`); total perception + EKF **`11.38 → 1.601 ms/tick`**.
 - **Micro-Dock Reachability Stress (`sub_cm_touchup_9mm`, `Δθ₀ = 0.03 rad`):** `v3` timed out at `80,001` nodes (`46.56 ms`) → `v4` `micro_dock_c` solved in **`0.06 ms` (`60` nodes, `1.87 mm`)**.
 - **48-Episode Paired CRN Stress Gauntlet (`T0–T2`, all 4 grids):** `neon_v4` **`100.0%` (`48/48`)** vs. `neon_v3` `97.9%` (`47/48`), `-40.7` mean ticks (`536.2 → 495.5`), `0` collisions, `0` `<7 cm` wall-clearance breaches.
-- **4-Maze Unseen Full-RGB Gauntlet (`21:101, 31:202, 41:303, 51:404`):** **`4/4` `10.0/10`**, `0.55 cm` median arrival error (vs. `v3` `0.74 cm`), `1.95 s` mean think, `-106` ticks on unseen `41×41` (`692 → 586`).
+- **4-Maze Unseen-RGB Gauntlet, known occupancy (`rgb_gauntlet.py`, `21:101, 31:202, 41:303, 51:404`):** tests closed-loop RGB tracking, depth target localization, planning & docking on unseen mazes with ground-truth occupancy (not full SLAM) — **`4/4` `10.0/10`**, `0.55 cm` median arrival error (vs. `v3` `0.74 cm`), `1.95 s` mean think, `-106` ticks on unseen `41×41` (`692 → 586`).
 - **Dormant 360° Kidnapped-Robot Recovery (offline test; never triggered in the 23 live runs):** `0 ms` overhead on healthy ticks; recovers `+57 cm / +125°` teleport to **`0.24 cm / 0.15°` in `177 ms`**, and `180°` spin to **`0.01 cm / 0.18°` in `154 ms`**.
 
 ![Failure Analysis: Attempt 1 Full-FOV Scrape Shift and Discrete Turn Lattice Reachability](assets/report_fig3_failure_analysis.png)

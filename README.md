@@ -5,7 +5,7 @@
 [![SPL](https://img.shields.io/badge/SPL-1.000-0ea5e9)](#live-evaluation-server-results-neon_v4)
 [![Think Time](https://img.shields.io/badge/51x51%20Think-5.06s%20(9.6ms%2Ftick)-f59e0b)](#version-progression-v1--v4)
 
-Fully autonomous monocular visual navigation stack built for the **NYU ROB-GY 6203 Robot Perception Visual Navigation Challenge**. Starting solely from unposed offline exploration RGB recordings (`320×240`), four 90°-spaced target images (`target.jpg`), and discrete action kinematics—with **zero ground-truth state and zero neural network weights**—`neon_vis` reconstructs a metric occupancy map, localizes the goal from the four target photos (median arrival error `0.55 cm` on unseen ground-truth mazes), plans optimal continuous-action curved trajectories in C99, and docks visually using cross-height Direct SE(2) Photometric Servoing (`DVO-SE2`).
+Fully autonomous monocular visual navigation stack built for the **NYU ROB-GY 6203 Robot Perception Visual Navigation Challenge**. Starting solely from unposed offline exploration RGB recordings (`320×240`), four 90°-spaced target images (`target.jpg`), and discrete action kinematics—with **zero ground-truth state and zero neural network weights**—`neon_vis` reconstructs a metric occupancy map, localizes the goal from the four target photos (median arrival error `0.55 cm` in the 4-maze unseen-RGB known-occupancy gauntlet), plans optimal continuous-action curved trajectories in C99, and docks visually using cross-height Direct SE(2) Photometric Servoing (`DVO-SE2`).
 
 ![Four-Grid Reconstructed Maps and Live Trajectories](docs/assets/vis_neon_four_grids.png)
 
@@ -90,7 +90,7 @@ Evaluated on an identical fresh `31×31` local maze (`seed=202`, 3 noisy explora
 
 ### 2. Offline Verification Suites
 - **48-Episode Paired CRN Stress Gauntlet** ([`benchmark_neon.py`](source/gridnav/benchmark_neon.py), tiers `T0–T2` across all 4 grids): **`neon_v4` = `100.0%` (`48/48`)** vs. `neon_v3` `97.9%` (`47/48`), `-40.7` mean ticks (`536.2 → 495.5`), `0` collisions, `0` `<7 cm` wall-clearance breaches.
-- **4-Maze Unseen Full-RGB Gauntlet** ([`rgb_gauntlet.py`](source/gridnav/rgb_gauntlet.py), unseen seeds `21:101, 31:202, 41:303, 51:404`): **`4/4` `10.0/10`**, `0.55 cm` median arrival error (vs `v3` `0.74 cm`), `1.95 s` mean think time.
+- **4-Maze Unseen-RGB Gauntlet (known occupancy)** ([`rgb_gauntlet.py`](source/gridnav/rgb_gauntlet.py), unseen seeds `21:101, 31:202, 41:303, 51:404`): tests closed-loop RGB tracking, depth target localization, planning & docking on unseen mazes given ground-truth occupancy (`sim.occupancy`, `known=True`; not full SLAM) — **`4/4` `10.0/10`**, `0.55 cm` median arrival error (vs `v3` `0.74 cm`), `1.95 s` mean think time.
 - **Kidnapped-Robot Recovery Test** (offline; never triggered in the 23 live runs): Dormant 360° recovery (`_global_recover`) adds `0 ms` on healthy runs and recovers a `+57 cm / +125°` teleport to `0.24 cm / 0.15°` in `177 ms` and a `180°` spin to `0.01 cm / 0.18°` in `154 ms`.
 
 ---
@@ -136,7 +136,7 @@ neon_vis/
     │   ├── run_local_grid.py           # Local simulator runner for gridnav profiles
     │   ├── benchmark_neon.py           # 48-episode Paired CRN T0-T2 stress benchmark
     │   ├── benchmark_approaches.py     # 3-paradigm head-to-head benchmark runner
-    │   ├── rgb_gauntlet.py             # Unseen full-RGB multi-maze gauntlet
+    │   ├── rgb_gauntlet.py             # Unseen-RGB multi-maze gauntlet (known occupancy)
     │   ├── sim_dry.py                  # Fast dry-run planner/controller simulator
     │   ├── records.py                  # Run-record & trace-summary archival utilities
     │   ├── odom_c3.json / odom_c5.json # Calibrated 3-tick & 5-tick action-odometry priors
@@ -154,6 +154,8 @@ neon_vis/
 
 ### 1. Prerequisites & Build C99 Accelerator
 Requires Python 3.10+ (`numpy`, `scipy`, `opencv-python`, `networkx`, and the course `vis_nav_player` / `vis_nav_sdk` package) plus `gcc`. `libastar_c.so` is git-ignored and built with `-march=native`, so **every fresh clone or new machine must run `make`**:
+
+Activate the native Conda environment (`conda activate rob-perc`, or override `PYTHON=/path/to/python`) before running `make check` or `make bench-*`; system `python3` lacks `cv2`:
 
 ```bash
 make            # Compiles source/gridnav/astar_c.c -> source/gridnav/libastar_c.so
@@ -187,5 +189,5 @@ python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile opus
 ```bash
 make bench-approaches   # VLAD baseline vs VisualMap vs gridnav neon vs gridnav neon_v4
 make bench-crn          # 48-episode Paired CRN stress test across T0-T2
-make bench-rgb          # 4-maze unseen full-RGB gauntlet (21x21 to 51x51)
+make bench-rgb          # 4-maze unseen-RGB gauntlet with known occupancy (21x21 to 51x51)
 ```

@@ -68,7 +68,7 @@ Across both sets: **8/8 at `10.0/10`**, worst arrival `1.16 cm` and `2.39°`.
 ## Offline Stress & Generalization Benchmarks
 
 - **48-Episode Paired CRN (`T0–T2`, all 4 grids):** **`100.0%` (`48/48`)** vs. `neon_v3` `97.9%` (`47/48`), `-40.7` mean ticks (`536.2 → 495.5`), `0` collisions, `0` `<7 cm` wall-clearance breaches.
-- **4-Maze Unseen Full-RGB Gauntlet (`21:101, 31:202, 41:303, 51:404`):** **`4/4` `10.0/10`**, **`0.55 cm`** median distance (vs. `v3` `0.74 cm`), **`1.95 s`** mean think time (`-106` ticks on unseen `41×41`: `692 → 586`).
+- **4-Maze Unseen-RGB Gauntlet, known occupancy (`rgb_gauntlet.py`, `21:101, 31:202, 41:303, 51:404`):** closed-loop RGB tracking, depth target loc, planning & docking given ground-truth occupancy (not full SLAM) — **`4/4` `10.0/10`**, **`0.55 cm`** median distance (vs. `v3` `0.74 cm`), **`1.95 s`** mean think time (`-106` ticks on unseen `41×41`: `692 → 586`).
 - **3-Paradigm Head-to-Head (`31×31` noisy local, `seed=202`):** **`10.0/10`**, `545` steps, `1.06 cm / 0.36°`, `1.83 s` think (`3.36 ms/tick`) vs. VLAD `0/10` (`28.4 s`), VisualMap `0/10` (`42.3 s`), and `neon` v1 `10/10` (`605` steps, `4.87 s`).
 
 ---

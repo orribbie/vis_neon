@@ -81,6 +81,7 @@
       "51x51": 77
     },
     "reranked_any": false,
-    "unseen_rgb_gauntlet_median_arrival_err_cm": 0.55
+    "unseen_rgb_gauntlet_median_arrival_err_cm": 0.55,
+    "unseen_rgb_gauntlet_note": "rgb_gauntlet.py uses ground-truth occupancy (sim.occupancy, known=True); tests closed-loop RGB tracking, geometric target localization, planning & docking (not full SLAM or localize_visual)."
   }
 }

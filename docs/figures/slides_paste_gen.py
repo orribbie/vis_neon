@@ -97,7 +97,7 @@ table("Six functions", ["Function (points)", "Technique", "Input to output", "Ke
      "360° raycast depth matching of 4 target views, then RootSIFT refinement on exploration keyframes",
      "target.jpg + map + keyframe poses → goal (x, y, θ)",
      "TARGET_TOP_K = 13.00, TARGET_BOT_K = 14.89",
-     "Target camera sits 0.048 m lower, hence rescaled K. 51×51 match cost 0.525, margin 5.54. Refinement moved goals 0.37–1.00 cm; unseen-maze median arrival error 0.55 cm."],
+     "Target camera sits 0.048 m lower, hence rescaled K. 51×51 match cost 0.525, margin 5.54. Refinement moved goals 0.37–1.00 cm; 4 unseen mazes (known occupancy, RGB closed loop) gave 0.55 cm median arrival error."],
     ["5 Planning and control (0.5)",
      "C99 continuous-action A* with soft wall centering + 5 mm micro-dock",
      "Pose, goal, clearance → action sequence",
