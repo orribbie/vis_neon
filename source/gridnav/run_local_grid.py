@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import vis_nav_sim as sim  # noqa: E402
 from vis_nav_sdk import Action, Observation  # noqa: E402
 
-from gridnav.agent import GridNavAgent, prepare  # noqa: E402
+from gridnav.agent import GridNavAgent, parse_size, prepare  # noqa: E402
 
 
 def main():
@@ -32,6 +32,8 @@ def main():
     ap.add_argument("--root", type=Path, default=Path("data"))
     ap.add_argument("--cache", type=Path, default=Path("cache"))
     ap.add_argument("--profile", default="v1")
+    ap.add_argument("--size", type=parse_size, default=None, metavar="auto|N",
+                    help="maze size override for the map build (default: auto-inferred)")
     a = ap.parse_args()
     tex = sim.Textures.find(download=False)
     name = f"local-grid-{a.seed}-r2-c3"
@@ -42,7 +44,7 @@ def main():
         del rec
     cache = a.cache / name
     t0 = time.time()
-    m = prepare(data, cache, profile=a.profile)
+    m = prepare(data, cache, profile=a.profile, size=a.size)
     prep_s = time.time() - t0
     world = sim.Simulator(tex, a.seed, msaa=4, motion_noise=sim.DEFAULT_NOISE, motion_seed=a.motion_seed)
     # offline checks against truth (evaluation only)

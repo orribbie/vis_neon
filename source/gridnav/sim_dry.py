@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "source"))
 
 from gridnav import planner as PL, quality as Q  # noqa: E402
-from gridnav.agent import DEFAULT_PROFILE, PROFILES, GridNavAgent, prepare  # noqa: E402
+from gridnav.agent import DEFAULT_PROFILE, PROFILES, GridNavAgent, parse_size, prepare  # noqa: E402
 from vis_nav_sdk import Action, Observation  # noqa: E402
 
 
@@ -50,7 +50,8 @@ def main(argv=None):
     ap.add_argument("--challenge", required=True)
     ap.add_argument("--data", type=Path)
     ap.add_argument("--cache", type=Path)
-    ap.add_argument("--size", type=int, default=31)
+    ap.add_argument("--size", type=parse_size, default=None, metavar="auto|N",
+                    help="maze size override (default: auto-inferred)")
     ap.add_argument("--profile", choices=sorted(PROFILES), default=DEFAULT_PROFILE)
     ap.add_argument("--seeds", type=int, default=10)
     ap.add_argument("--goal-shift", type=float, default=0.02, help="simulated map-vs-photo bias (m)")

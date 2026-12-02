@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "source"))
 
 from gridnav import quality as Q, records as R  # noqa: E402
-from gridnav.agent import DEFAULT_PROFILE, PROFILES, GridNavAgent, mission_file, prepare  # noqa: E402
+from gridnav.agent import DEFAULT_PROFILE, PROFILES, GridNavAgent, mission_file, parse_size, prepare  # noqa: E402
 from gridnav.target import split_views  # noqa: E402
 
 
@@ -70,8 +70,9 @@ def main(argv=None):
                     help="force a check-in after this many ticks (default: max(1500, 3 x plan))")
     ap.add_argument("--profile", choices=sorted(PROFILES), default=DEFAULT_PROFILE,
                     help="agent settings; v1 = midterm 10/10, neon = fast scalable 21..51")
-    ap.add_argument("--size", type=int, default=31,
-                    help="maze grid size (odd, e.g. 21, 31, 41, 51)")
+    ap.add_argument("--size", type=parse_size, default=None, metavar="auto|N",
+                    help="maze grid size: 'auto' (default: build at 51 and infer the size from the "
+                         "observed outer wall) or an explicit odd override, e.g. 21, 31, 41, 51")
     ap.add_argument("--passes", type=int, default=2,
                     help="exploration SLAM passes (default 2 with automatic clean retrack)")
     ap.add_argument("--no-clean", action="store_true",

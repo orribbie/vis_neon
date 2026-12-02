@@ -139,6 +139,16 @@ def wrap(a):
     return (a + math.pi) % (2 * math.pi) - math.pi
 
 
+def parse_size(v) -> int | None:
+    """argparse type for --size: 'auto' (None, inferred from the map) or an odd int 5..101."""
+    if v is None or str(v).strip().lower() == "auto":
+        return None
+    s = int(v)
+    if s % 2 == 0 or not 5 <= s <= 101:
+        raise ValueError(f"maze size must be odd and in 5..101, got {s}")
+    return s
+
+
 def mission_file(cache_dir: Path, profile: str = DEFAULT_PROFILE) -> Path:
     """v1 keeps the original file name, so recorded v1 missions stay valid and untouched."""
     name = "gridnav-mission.json" if profile == "v1" else f"gridnav-mission-{profile}.json"
@@ -146,8 +156,11 @@ def mission_file(cache_dir: Path, profile: str = DEFAULT_PROFILE) -> Path:
 
 
 def prepare(data_dir: Path, cache_dir: Path, *, verbose=True, profile: str = DEFAULT_PROFILE,
-            size: int = 31, passes: int = 2, clean: bool = True):
-    """Map, start, goal and plan for an exploration dataset (cached in cache_dir)."""
+            size: int | None = None, passes: int = 2, clean: bool = True):
+    """Map, start, goal and plan for an exploration dataset (cached in cache_dir).
+
+    size=None (default) infers the maze size: build at BM.AUTO_BUILD_SIZE, then crop to the
+    smallest size whose outer wall is observed (BM.infer_size). An int forces that size."""
     cfg = PROFILES[profile]
     clearance = cfg["clearance"]
     data_dir, cache_dir = Path(data_dir), Path(cache_dir)
@@ -164,12 +177,16 @@ def prepare(data_dir: Path, cache_dir: Path, *, verbose=True, profile: str = DEF
             sc = BM.SPAWN_CELL
     else:
         t0 = time.time()
-        res = BM.build(data_dir, passes=passes, verbose=verbose, size=size, clean=clean)
+        if size is None:
+            res = BM.build_auto(data_dir, passes=passes, verbose=verbose, clean=clean)
+        else:
+            res = BM.build(data_dir, passes=passes, verbose=verbose, size=size, clean=clean)
         occ, known, off = res["occ"], res["known"], res["offset"]
         sc = res["spawn_canvas"]
         BM.save(res, map_path)
         if verbose:
-            print(f"map built in {time.time()-t0:.0f}s", flush=True)
+            print(f"map built in {time.time()-t0:.0f}s (maze size {occ.shape[0]}x{occ.shape[1]}"
+                  f"{', inferred' if size is None else ', forced by --size'})", flush=True)
     r0, c0 = off
     start = (G.CELL * (sc[1] - c0), G.CELL * (sc[0] - r0), 0.0)
     mission_path = mission_file(cache_dir, profile)

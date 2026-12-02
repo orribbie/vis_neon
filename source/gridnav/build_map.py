@@ -1,7 +1,7 @@
 """Exploration SLAM: track each recorded trajectory against the wall lattice (then the
-estimated map), accumulate wall evidence, and infer the 31-grid.
+estimated map), accumulate wall evidence, and infer the maze grid (size inferred by default).
 
-    python source/gridnav/build_map.py DATA_DIR OUT.npz [--passes 2]
+    python source/gridnav/build_map.py DATA_DIR OUT.npz [--passes 2] [--size auto|21..51]
 """
 from __future__ import annotations
 
@@ -614,8 +614,122 @@ def retrack(data_dir: Path, base_map: Path, verbose=True, size: int | None = Non
             "cuts": {t.name: c for t, c in cuts.items()}}
 
 
-def save(res, out: Path):
-    np.savez_compressed(out, occ=res["occ"], known=res["known"], hit=res["hit"], miss=res["miss"],
+AUTO_BUILD_SIZE = 51          # build canvas used when the maze size is inferred
+AUTO_SIZES = range(21, AUTO_BUILD_SIZE + 1, 2)
+AUTO_WALL_FRAC = 0.95
+
+
+def size_evidence(occ, known, s: int) -> float:
+    """Fraction of row s-1 / column s-1 wall slots of a bottom-left anchored crop that are
+    observed walls (1.0 for the true outer wall of an s x s maze)."""
+    cells = [(s - 1, c) for c in range(s)] + [(r, s - 1) for r in range(s - 1)]
+    cells = [(r, c) for r, c in cells if r % 2 == 0 or c % 2 == 0]   # skip room centres
+    wall = sum(bool(known[r, c]) and occ[r, c] > 0.5 for r, c in cells)
+    return wall / max(1, len(cells))
+
+
+def infer_size(occ, known, sizes=AUTO_SIZES, thresh: float = AUTO_WALL_FRAC):
+    """Smallest maze size s whose top row and right column (s-1) are >= thresh observed wall
+    in a map built and cropped at a larger size. The spawn is always maze cell (13, 1) facing
+    +x, so crop_maze anchors the maze at row 0 / column 0 of the crop. Returns (s, scores);
+    s is the crop size itself when no smaller size qualifies (an oversized crop is harmless)."""
+    n = int(occ.shape[0])
+    scores = {}
+    for s in sizes:
+        if s >= n:
+            break
+        scores[int(s)] = round(float(size_evidence(occ, known, s)), 3)
+        if scores[int(s)] >= thresh:
+            return int(s), scores
+    return n, scores
+
+
+def recrop(res: dict, size: int) -> dict:
+    """Re-crop a build result to a smaller maze size anchored at the same offset (the outer
+    wall of the smaller maze becomes the forced border), without re-tracking anything."""
+    size = int(size)
+    if size == int(res["occ"].shape[0]):
+        return res
+    r0, c0 = (int(v) for v in res["offset"])
+    o = np.array(res["occ_canvas"][r0:r0 + size, c0:c0 + size], dtype=float, copy=True)
+    k = np.array(res["known_canvas"][r0:r0 + size, c0:c0 + size], dtype=bool, copy=True)
+    border = np.zeros((size, size), dtype=bool)
+    border[0, :] = border[-1, :] = border[:, 0] = border[:, -1] = True
+    o[border] = 1
+    k[border] = True
+    out = dict(res)
+    out.update(occ=o, known=k, maze_size=size)
+    return out
+
+
+def build_auto(data_dir: Path, passes: int = 2, verbose=True, clean: bool = True,
+               build_size: int = AUTO_BUILD_SIZE):
+    """build() at build_size, then infer the true maze size and re-crop to it."""
+    res = build(data_dir, passes=passes, verbose=verbose, size=build_size, clean=clean)
+    s, scores = infer_size(res["occ"], res["known"])
+    if verbose:
+        print(f"auto size: boundary wall evidence {scores} -> maze size {s}x{s}"
+              + ("" if s < build_size else " (no smaller outer wall found; using the build size)"),
+              flush=True)
+    out = recrop(res, s)
+    out["size_scores"] = scores
+    out["build_size"] = int(build_size)
+    return out
+
+
+def preflight(data_dir: Path) -> dict:
+    """Check the downloaded exploration data before any (slow) build: a readable 4-view
+    target.jpg and, for every traj_* directory, a parseable data_info.json whose images exist.
+    Raises FileNotFoundError / ValueError with a readable message; returns a short summary."""
+    data_dir = Path(data_dir)
+    if not data_dir.is_dir():
+        raise FileNotFoundError(f"data directory {data_dir} does not exist (download the challenge's "
+                                "exploration data first)")
+    tj = data_dir / "target.jpg"
+    img = cv2.imread(str(tj)) if tj.exists() else None
+    if img is None:
+        raise FileNotFoundError(f"{tj} is missing or unreadable")
+    if img.ndim != 3 or img.shape[1] < 4 * 32 or img.shape[1] % 4:
+        raise ValueError(f"{tj} has shape {img.shape}; expected 4 side-by-side goal views")
+    dirs = sorted(p for p in data_dir.glob("traj_*") if p.is_dir())
+    if not dirs:
+        raise FileNotFoundError(f"no traj_* directories in {data_dir}")
+    trajs = {}
+    for t in dirs:
+        di = t / "data_info.json"
+        if not di.exists():
+            raise FileNotFoundError(f"{di} is missing (incomplete download?)")
+        try:
+            info = json.loads(di.read_text())
+        except Exception as e:
+            raise ValueError(f"{di} is not valid JSON: {e}") from e
+        if not isinstance(info, list) or not info:
+            raise ValueError(f"{di} has no frames")
+        missing = [e.get("image") for e in info if not (t / str(e.get("image"))).is_file()]
+        if missing:
+            raise FileNotFoundError(f"{t.name}: {len(missing)}/{len(info)} images missing "
+                                    f"(first: {missing[0]})")
+        trajs[t.name] = len(info)
+    return {"target_shape": list(img.shape), "trajs": trajs}
+
+
+def data_hashes(data_dir: Path) -> dict:
+    """sha256 of target.jpg and every trajectory's data_info.json (cache validity key)."""
+    import hashlib
+    data_dir = Path(data_dir)
+    files = [data_dir / "target.jpg"] + sorted(data_dir.glob("traj_*/data_info.json"))
+    return {str(p.relative_to(data_dir)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in files if p.exists()}
+
+
+def save(res, out: Path, build_key: dict | None = None):
+    """Write the map npz. With build_key, the key (JSON) is stored for cache validation."""
+    extra = {}
+    if build_key is not None:
+        extra["build_key"] = np.array(json.dumps(build_key, sort_keys=True))
+    if "size_scores" in res:
+        extra["size_scores"] = np.array(json.dumps(res["size_scores"], sort_keys=True))
+    np.savez_compressed(out, **extra, occ=res["occ"], known=res["known"], hit=res["hit"], miss=res["miss"],
                         offset=np.array(res["offset"]), occ_canvas=res["occ_canvas"],
                         known_canvas=res["known_canvas"],
                         maze_size=np.array(res.get("maze_size", res["occ"].shape[0])),
@@ -629,13 +743,19 @@ def main():
     ap.add_argument("data_dir", type=Path)
     ap.add_argument("out", type=Path)
     ap.add_argument("--passes", type=int, default=2)
-    ap.add_argument("--size", type=int, default=31)
+    ap.add_argument("--size", default="auto",
+                    help="maze grid size (odd, e.g. 21..51) or 'auto' (build at 51, infer; default)")
     ap.add_argument("--no-clean", action="store_true")
     ap.add_argument("--retrack", type=Path, metavar="BASE_MAP",
                     help="re-track all frames against this trusted gridnav-map.npz")
     a = ap.parse_args()
-    res = retrack(a.data_dir, a.retrack, size=a.size) if a.retrack else build(
-        a.data_dir, a.passes, size=a.size, clean=not a.no_clean)
+    size = None if str(a.size).lower() == "auto" else int(a.size)
+    if a.retrack:
+        res = retrack(a.data_dir, a.retrack, size=size)
+    else:
+        preflight(a.data_dir)
+        res = build(a.data_dir, a.passes, size=size, clean=not a.no_clean) if size else \
+            build_auto(a.data_dir, a.passes, clean=not a.no_clean)
     save(res, a.out)
     occ, known = res["occ"], res["known"]
     for r in range(occ.shape[0] - 1, -1, -1):
