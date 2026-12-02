@@ -60,5 +60,8 @@
 ## How to Run
 
 ```bash
-python3 source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon
+python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon --prepare-only   # offline (default); --size auto
+python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon --online-approved  # ONE counted attempt; explicit approval only
 ```
+
+Run `make` first. See the [main README](../../README.md#2-run-on-a-challenge) for data placement, `--size`, caching and the approval rule.

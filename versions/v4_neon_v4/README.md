@@ -77,6 +77,8 @@ Across both sets: **8/8 at `10.0/10`**, worst arrival `1.16 cm` and `2.39°`.
 
 ```bash
 make   # Build source/gridnav/libastar_c.so
-python3 source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon_v4 --prepare-only
-python3 source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon_v4
+python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon_v4 --prepare-only   # offline (default); --size auto
+python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon_v4 --online-approved  # ONE counted attempt; explicit approval only
 ```
+
+Run `make` first. See the [main README](../../README.md#2-run-on-a-challenge) for data placement, `--size`, caching and the approval rule.

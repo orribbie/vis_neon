@@ -153,22 +153,35 @@ neon_vis/
 ## Quickstart
 
 ### 1. Prerequisites & Build C99 Accelerator
-Requires Python 3.10+ (`numpy`, `scipy`, `opencv-python`, `networkx`, and the course `vis_nav_player` package) plus `gcc` (optional — [`planner.py`](source/gridnav/planner.py#L23-L66) transparently falls back to pure Python if `libastar_c.so` is absent):
+Requires Python 3.10+ (`numpy`, `scipy`, `opencv-python`, `networkx`, and the course `vis_nav_player` / `vis_nav_sdk` package) plus `gcc`. `libastar_c.so` is git-ignored and built with `-march=native`, so **every fresh clone or new machine must run `make`**:
 
 ```bash
 make            # Compiles source/gridnav/astar_c.c -> source/gridnav/libastar_c.so
-make check      # Verifies Python imports, PROFILES, and C99 library loading
+make check      # Imports, PROFILES, C99 library + micro_dock_c; exits 1 if the library is missing
 ```
 
-### 2. Run on a Challenge (Offline Prepare + Online Execution)
-Set your server token in a local `.env` file (ignored by git):
+`planner.py` falls back to pure-Python A\* if the library is absent, but micro-docking has no Python twin. `run_challenge.py` therefore prints the C-library status and **refuses to go online with `neon_v4`/`opus_v5` when it is not loaded**.
+
+### 2. Run on a Challenge
+
+Put the challenge's exploration data (`target.jpg` + `traj_*/data_info.json` + images) in `data/<CHALLENGE_ID>/`. Download it with the course SDK (`Client.download_exploration_data(<CHALLENGE_ID>, "data")`, as in [`source/cli.py : exploration_data`](source/cli.py#L85-L99)). `run_challenge.py` has no download flag. It checks the data before building and stops if anything is missing. Keep the server token in a local, git-ignored `.env`.
+
+Always pass `--profile` (the default is the legacy `v1`):
+
 ```bash
-# Step A: Offline map build + Joint Geometric-Visual target localization (cached in cache/<challenge_id>/)
-python3 source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon_v4 --prepare-only
+# Step A (offline, no credentials, no session): check data, build map (size inferred), find goal, plan, quality gate
+python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile opus_v5 --prepare-only
 
-# Step B: Live autonomous navigation run with any version profile (neon | neon_v2 | neon_v3 | neon_v4)
-python3 source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon_v4
+# Step B (ONE counted server attempt): only with the user's explicit approval for that attempt, from a local terminal
+python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile opus_v5 --online-approved
 ```
+
+- **Profiles.** `opus_v5` = `neon_v4` (same map, goal and plan) + in-place L/R/R/L "wiggle" moves instead of a map-only `CHECKIN-noplan` inside the 30-tick photo-confirm window, a tick-bounded confirm window, `map_final_pos_tol = 1.5 cm`, and an SPL-aware exit. The SPL exit checks in at ≤ 5 cm / 0.07 rad with a photo-confirmed goal once the servo has run > 60 ticks or the run passes 0.9·ref/0.95 ticks. `neon_v4` behaviour is unchanged and produced all 8 scored `neon_v4` runs; `opus_v5` has no server runs yet. Other profiles: `neon | neon_v2 | neon_v3` (history), `v1 | v1p | v1t | v2` (midterm).
+- **`--size auto|N`.** The default `auto` builds at 51 and picks the smallest odd size in 21..51 whose outer row/column is ≥ 95 % observed wall (the spawn is always maze cell (13, 1)). It logs `auto size: ... -> maze size SxS`. `--size N` is an explicit override. The same flag works on `build_map.py`, `sim_dry.py` and `run_local_grid.py`.
+- **Offline is the default.** `--prepare-only` and `--online-approved` cannot be combined. The online run is refused, before any session opens, if a hard map-quality check fails (`--allow-bad-map` overrides).
+- **Cache.** `cache/<CHALLENGE_ID>/` is keyed on the build parameters (size mode, passes, clean) and the sha256 of `target.jpg` and each `data_info.json`. A mismatch triggers a rebuild, and the old map is kept as `gridnav-map.stale.npz`. The map is published only after the goal is found.
+- **Live robustness.** Exceptions in `agent.act()` are logged to `act-errors.txt` and retried. The trace is always saved. After an online run `records.py` writes `run-summary.json`, and `best-run.json` only if the score improved.
+- **Approval.** `--online-approved` starts a **counted** attempt and checks in on arrival. Never script it or run it unattended: the team requires explicit approval before every scored run.
 
 ### 3. Reproduce Benchmarks Locally
 ```bash

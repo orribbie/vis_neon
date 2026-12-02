@@ -57,7 +57,7 @@ Tag evidence, from the code:
 ## Slide 3 — Method: the Six Functions (4 pts)
 
 Constants are for profile `neon_v4` (`source/gridnav/agent.py` `PROFILES["neon_v4"]`).
-TODO(final): if the final run uses `opus_v5`, add its check-in changes to row 6 (see [`README.md`](../README.md#run-on-a-challenge)).
+TODO(final): if the final run uses `opus_v5`, add its check-in changes to row 6 (see [`README.md`](../README.md#2-run-on-a-challenge)).
 
 | Function (points) | Technique | Input to output | Key parameter, with value | Why this choice |
 |---|---|---|---|---|
