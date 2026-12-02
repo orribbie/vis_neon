@@ -19,7 +19,7 @@ clean:
 	rm -f $(ASTAR_SO)
 
 check: build
-	$(PYTHON) -c "import sys; sys.path.insert(0, 'source'); import gridnav.agent as A, gridnav.planner as P; print('Profiles:', list(A.PROFILES)); print('C99 library loaded:', P._ASTAR_LIB is not None)"
+	$(PYTHON) -c "import sys; sys.path.insert(0, 'source'); import gridnav.agent as A, gridnav.planner as P; print('Profiles:', list(A.PROFILES)); ok = P._ASTAR_LIB is not None; print('C99 library loaded:', ok, '| micro_dock_c:', ok and hasattr(P._ASTAR_LIB, 'micro_dock_c')); sys.exit(0 if ok and hasattr(P._ASTAR_LIB, 'micro_dock_c') else 1)"
 
 bench-approaches: build
 	$(PYTHON) source/gridnav/benchmark_approaches.py
