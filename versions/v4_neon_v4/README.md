@@ -2,7 +2,7 @@
 
 **Profile definition:** [`source/gridnav/agent.py#L106-L118`](../../source/gridnav/agent.py#L106-L118)
 
-`neon_v4` is our **flagship production controller**, combining `3.3×` lower live runtime (`17.78 s` combined across all 4 grids), **zero `CHECKIN-noplan`** across every live and offline evaluation, **`100.0%` (`48/48`)** Paired CRN robustness, sub-millimeter pre-tick-0 goal localization (`0.04 cm` on `51×51`), and dormant 360° kidnapped-robot recovery.
+`neon_v4` is our **flagship production controller**, combining `3.3×` lower live runtime (`17.78 s` combined across all 4 grids), **zero `CHECKIN-noplan`** across all 8 `neon_v4` server runs and the offline suites, **`100.0%` (`48/48`)** Paired CRN robustness, RootSIFT goal refinement (moved the goal `0.37–1.00 cm` on the 4 grids), and dormant 360° kidnapped-robot recovery.
 
 ---
 
@@ -14,7 +14,7 @@
 | **2** | **Closed-Form Vectorized 2×2 PCA Normals (`40.3×`)** | Replaced per-column SVD/eigen loops in `_orient()` with closed-form vectorized 2×2 covariance eigenvectors: **`5.873 → 0.146 ms`** (`max_eigvec_err = 3.33e-16`). Total perception + EKF dropped **`11.38 → 1.60 ms/tick`** | [`track.py : _orient()`](../../source/gridnav/track.py#L130-L170) |
 | **3** | **C99 5 mm `micro_dock_c` + Reachable `TURN/2` Yaw Floor** | Added tube-free `5 mm` final-approach A\* in C99 (`0.05–2.10 ms`) and enforced `eff_yaw_tol ≥ 0.5*TURN + 0.0015 = 0.0315 rad` (`aim_yaw_tol=0.032`, `servo_yaw_tol=0.034`). Fixed `sub_cm_touchup_9mm` from `80,001`-node timeout (`46.6 ms`) to **`60` nodes (`0.06 ms`, `1.87 mm`)** — **zero `CHECKIN-noplan`** | [`astar_c.c : micro_dock_c()`](../../source/gridnav/astar_c.c#L436), [`planner.py : micro_dock()`](../../source/gridnav/planner.py#L485-L529), [`agent.py : _micro_dock_plan()`](../../source/gridnav/agent.py#L689-L763) |
 | **4** | **3-DOF Diagonal Kalman Goal Filter + Plan Hysteresis** | Replaces 7-frame sliding median with recursive diagonal Kalman filtering and preserves active docking plans unless endpoint error exceeds tolerance — cut `51×51` approach ticks **`138 → 58`** (`594 → 526` total steps) | [`agent.py : _servo_update()`](../../source/gridnav/agent.py#L403-L481) |
-| **5** | **Joint Geometric + Visual Offline Target Localization** | Matches top raycast hypotheses against tracked offline keyframes within `0.65 m` using RootSIFT (`joint_cost = geo - min(3.0, 0.025*inliers)`). Confirmed on **4/4 real grids** (`276`, `59`, `40`, `77` inliers), cutting `51×51` pre-tick-0 goal error to **`0.04 cm`** and breaking symmetric-room aliasing | [`target.py : localize_visual()`](../../source/gridnav/target.py#L146-L338) |
+| **5** | **Joint Geometric + Visual Offline Target Localization** | Matches top raycast hypotheses against tracked offline keyframes within `0.65 m` using RootSIFT (`joint_cost = geo - min(3.0, 0.025*inliers)`). Refined on **4/4 real grids** (`276`, `59`, `40`, `77` inliers; shift `0.89 / 1.00 / 0.62 / 0.37 cm`). The geometric winner was never re-ranked (`reranked = false`), so aliasing resistance is untested on these grids | [`target.py : localize_visual()`](../../source/gridnav/target.py#L146-L338) |
 | **6** | **Dormant 360° Kidnapped-Robot Recovery** | Zero overhead (`0 ms`) on healthy ticks; activates only at `rej_streak ≥ 3` to relocalize globally across the lattice. Verified: recovers `+57 cm / +125°` teleport to **`0.24 cm / 0.15°` in `177 ms`** and `180°` spin to **`0.01 cm / 0.18°` in `154 ms`** | [`agent.py : _global_recover()`](../../source/gridnav/agent.py#L534-L614) |
 
 ---
@@ -51,6 +51,17 @@
 | **`31×31`** | `7334034f4eb3` | `a3cf645d48af` | **`10.0/10`** | `1.000` | `653` (`533`) | `40` (`20`) | **`0.67 cm`** | **`0.20°`** | `7.0 cm` | **`5.41 s`** (`8.3 / 162 ms`) | `CHECKIN` |
 | **`41×41`** | `fa948e96c322` | `e7f01c018c69` | **`10.0/10`** | `1.000` | **`445`** (`436`) | `46` (`26`) | `1.07 cm` | `1.13°` | `8.1 cm` | **`4.99 s`** (`11.2 / 190 ms`) | `CHECKIN` |
 | **`51×51`** | `70594c50463a` | **`545f81b75788`** | **`10.0/10`** | `1.000` | **`526`** (`512`) | **`58`** (`32`) | **`0.93 cm`** | `0.64°` | **`8.9 cm`** | **`5.06 s`** (`9.6 / 174 ms`) | `CHECKIN` |
+
+**2026-12-02 repeat runs** (source byte-identical to release `e1ffeb2`):
+
+| Grid | Challenge ID | Session ID | Score | SPL | Steps (`Plan`) | Approach (`Photo`) | Distance | Heading | Min Clr | Think Total (`Mean / Max`) | Final Action |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| **`21×21`** | `d86a8f47a756` | `476a82f50386` | **`10.0/10`** | `1.000` | `325` (`323`) | `16` (`9`) | `0.66 cm` | `2.39°` | `9.0 cm` | `2.06 s` (`6.3 / 163 ms`) | `CHECKIN` |
+| **`31×31`** | `7334034f4eb3` | `ebb9c4ac3c6e` | **`10.0/10`** | `1.000` | `701` (`533`) | `36` (`18`) | `0.65 cm` | `1.12°` | `6.0 cm` | `5.32 s` (`7.6 / 150 ms`) | `CHECKIN` |
+| **`41×41`** | `fa948e96c322` | `2cb27080c505` | **`10.0/10`** | `1.000` | `424` (`436`) | `33` (`15`) | `0.78 cm` | `1.75°` | `8.9 cm` | `3.75 s` (`8.8 / 148 ms`) | `CHECKIN` |
+| **`51×51`** | `70594c50463a` | `7426735b0d2a` | **`10.0/10`** | `1.000` | `545` (`512`) | `71` (`51`) | `0.85 cm` | `1.08°` | `8.5 cm` | `4.42 s` (`8.1 / 149 ms`) | `CHECKIN` |
+
+Across both sets: **8/8 at `10.0/10`**, worst arrival `1.16 cm` and `2.39°`.
 
 ---
 

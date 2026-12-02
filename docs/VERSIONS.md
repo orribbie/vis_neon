@@ -15,8 +15,8 @@ All four versions of **`neon_vis`** share the same clean, modular package ([`sou
 | **Perception (`observe.py`)** | `float64` full-frame (`4.65 ms`) | `float64` full-frame (`4.65 ms`) | `float64` full-frame (`4.65 ms`) | **`float32` horizon-sliced (`0.57 ms`, `8.2×`)** |
 | **Wall Normals (`_orient`)** | Python loop (`5.87 ms`) | Python loop (`5.87 ms`) | Python loop (`5.87 ms`) | **Closed-form vectorized 2×2 PCA (`0.15 ms`, `40.3×`)** |
 | **5-Tick Offline VO** | Legacy ORB (`8.5%` outliers) | Legacy ORB (`8.5%` outliers) | **`DVO-SE2` (`100%` cov, `0%` out, `0.56 cm`)** | **`DVO-SE2` + Hybrid (`100%` cov, `0%` out)** |
-| **Offline PGO** | Pairwise prefix trim | Pairwise prefix trim | **GNC-DCS SE(2) (`pgo.py : optimize_se2`)** | **GNC-DCS SE(2) (`pgo.py : optimize_se2`)** |
-| **Target Localization** | 360° raycast depth only | 360° raycast depth only | 360° raycast depth only | **Joint Geometric + Visual RootSIFT (`0.04 cm` on `51×51`)** |
+| **Offline drift handling** | Pairwise prefix trim | Pairwise prefix trim | Pairwise prefix trim | Pairwise prefix trim |
+| **Target Localization** | 360° raycast depth only | 360° raycast depth only | 360° raycast depth only | **Raycast + RootSIFT refinement** (moved goal `0.37–1.00 cm` on the 4 grids; never re-ranked) |
 | **Global Planner** | Python weighted A\* (`eps=1.08`) | Python ESDF A\* (`eps=1.08/1.25`) | **C99 exact ESDF A\* (`eps=1.00`, `35×`)** | **C99 exact ESDF A\* (`eps=1.00`, `35×`)** |
 | **Corridor Centering** | Hard `10 cm` clearance only | Soft ESDF (`clr_pref=0.135`, `w=35`) + `_ct_steer` | Soft ESDF (`clr_pref=0.135`, `w=35`), no `_ct_steer` | Soft ESDF (`clr_pref=0.135`, `w=35`), no `_ct_steer` |
 | **Online Wall Verify** | On (`default` range) | On (`default` range) | **Early-fork `verify_range=1.85 m`** | **Early-fork `verify_range=1.85 m`** |
@@ -40,10 +40,15 @@ All four versions of **`neon_vis`** share the same clean, modular package ([`sou
 | **`CHECKIN-noplan` Events (4 grids)** | `0` *(1 pre-fix)* | `1` (`51×51` Run 2) | `1` (`41×41`) | **`0`** |
 | **Rejected Localizations** | `0` *(65 pre-fix)* | `0` | `0` | **`0`** |
 
+`neon_v4` was re-run on all 4 grids on 2026-12-02 with source byte-identical to release `e1ffeb2` (`476a82f50386` 325 steps, `ebb9c4ac3c6e` 701, `2cb27080c505` 424, `7426735b0d2a` 545; all `10.0/10`, SPL `1.000`). That makes **8/8** `neon_v4` server runs at `10.0/10`; see [`RESULTS.md`](RESULTS.md).
+
+> [!NOTE]
+> `source/gridnav/pgo.py` (an SE(2) pose-graph optimizer with GNC/DCS weights) is an **unused legacy prototype**. No profile or module imports it, so it plays no part in v1–v4.
+
 ---
 
 ## Why Each Iteration Happened
 
 1. **`v1 → v2`:** Added ESDF soft wall centering (`clr_pref=0.135 m`) and error-weighted servoing to increase safety clearance and docking precision. Learned that `_ct_steer` caused corridor chatter and pure-Python weighted A\* remained latency-bound (`0.5–2.3 s` spikes).
-2. **`v2 → v3`:** Compiled exact continuous-action A\* to C99 (`astar_c.c`), dropped `_ct_steer`, added `1.85 m` early-fork wall verification, and replaced sparse ORB/RootSIFT with **Cross-Height `DVO-SE2`** (`dz = +0.048 m`) + **GNC-DCS PGO**. Peak latency plummeted `7.5×` and `51×51` docking hit `0.51 cm / 0.08°`.
+2. **`v2 → v3`:** Compiled exact continuous-action A\* to C99 (`astar_c.c`), dropped `_ct_steer`, added `1.85 m` early-fork wall verification, and replaced sparse ORB/RootSIFT with **Cross-Height `DVO-SE2`** (`dz = +0.048 m`). Peak latency plummeted `7.5×` and `51×51` docking hit `0.51 cm / 0.08°`.
 3. **`v3 → v4`:** Discovered two subtle root causes—(a) setting `aim_yaw_tol = 0.024 < TURN/2 = 0.030 rad` made 20% of headings unreachable (`CHECKIN-noplan`), and (b) sliding-median replan churn caused `138` approach ticks on `51×51`—plus noticed `11.4 ms/tick` spent in unvectorized Python perception/EKF. `v4` resolved all three while adding offline Joint Vis-Geo target localization and dormant 360° kidnapped-robot recovery.
