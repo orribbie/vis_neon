@@ -1,11 +1,11 @@
 # `neon_vis` — Monocular Visual Navigation & Metric Lattice SLAM (`vis_neon`)
 
-[![Live Server](https://img.shields.io/badge/Live%20Grids%20(21--51)-4%2F4%20%2010.0%2F10-10b981)](#live-evaluation-server-results-neon_v4)
+[![Live Server](https://img.shields.io/badge/neon__v4%20server%20runs-8%2F8%20%2010.0%2F10-10b981)](#live-evaluation-server-results-neon_v4)
 [![Paired CRN](https://img.shields.io/badge/Paired%20CRN%20(48%20ep)-100.0%25%20(48%2F48)-2563eb)](#offline-verification-suites)
 [![SPL](https://img.shields.io/badge/SPL-1.000-0ea5e9)](#live-evaluation-server-results-neon_v4)
 [![Think Time](https://img.shields.io/badge/51x51%20Think-5.06s%20(9.6ms%2Ftick)-f59e0b)](#version-progression-v1--v4)
 
-Fully autonomous monocular visual navigation stack built for the **NYU ROB-GY 6203 Robot Perception Visual Navigation Challenge**. Starting solely from unposed offline exploration RGB recordings (`320×240`), four 90°-spaced target images (`target.jpg`), and discrete action kinematics—with **zero ground-truth state and zero neural network weights**—`neon_vis` reconstructs a metric occupancy map, localizes the goal to sub-millimeter precision, plans optimal continuous-action curved trajectories in C99, and docks visually using cross-height Direct SE(2) Photometric Servoing (`DVO-SE2`).
+Fully autonomous monocular visual navigation stack built for the **NYU ROB-GY 6203 Robot Perception Visual Navigation Challenge**. Starting solely from unposed offline exploration RGB recordings (`320×240`), four 90°-spaced target images (`target.jpg`), and discrete action kinematics—with **zero ground-truth state and zero neural network weights**—`neon_vis` reconstructs a metric occupancy map, localizes the goal from the four target photos (median arrival error `0.55 cm` on unseen ground-truth mazes), plans optimal continuous-action curved trajectories in C99, and docks visually using cross-height Direct SE(2) Photometric Servoing (`DVO-SE2`).
 
 ![Four-Grid Reconstructed Maps and Live Trajectories](docs/assets/vis_neon_four_grids.png)
 
@@ -17,7 +17,7 @@ Fully autonomous monocular visual navigation stack built for the **NYU ROB-GY 62
 |---|---|
 | **[Function-by-Function Code Map](docs/CODE_MAP.md)** | Direct clickable `#L...` links to every module, class, and function in `source/gridnav/` and `source/` |
 | **[Version Evolution (`v1 → v4`)](docs/VERSIONS.md)** | Architectural deltas, parameter profiles, and ablation evidence across all four versions |
-| **[Complete Results Ledger](docs/RESULTS.md)** | All 19 live server sessions, 48-ep Paired CRN, 4-maze unseen RGB gauntlet, and 3-paradigm benchmark |
+| **[Complete Results Ledger](docs/RESULTS.md)** | All 23 live server sessions (`neon_v4` 8/8 at `10.0/10`), 48-ep Paired CRN, 4-maze unseen RGB gauntlet, and 3-paradigm benchmark |
 | **[Mock Final Report (`51×51`)](docs/FINAL_REPORT_MOCK.md)** | Rubric-aligned ROB-GY 6203 final report with failure analyses and high-DPI figures |
 | **[Interactive HTML Explorer](docs/vis_neon_explorer.html)** | Self-contained 5-tab interactive explorer (16 live trajectories, 8-algorithm encyclopedia, 6 interactive labs) |
 | **[Machine-Readable Results](results/)** | Verified JSON logs: [`live_runs_summary.json`](results/live_runs_summary.json) & [`approaches_benchmark.json`](results/approaches_benchmark.json) |
@@ -32,7 +32,7 @@ Every version is preserved cleanly as a named profile inside [`PROFILES` (`sourc
 |---|---|---|---:|---:|---:|---:|---|
 | **v1 (`neon`)** | [`"neon"`](source/gridnav/agent.py#L69-L74) | Monocular wall-edge LiDAR + `0.40 m` lattice SLAM + Python weighted A\* (`eps=1.08`) + RootSIFT servo + optimistic weak-wall planning | `4/4` `10.0/10` | `556` | `1.52 cm / 0.53°` | `19.16 s` (`1,331 ms`) | [`versions/v1_neon/README.md`](versions/v1_neon/README.md) |
 | **v2 (`neon_v2`)** | [`"neon_v2"`](source/gridnav/agent.py#L79-L88) | Soft ESDF wall centering (`clr_pref=0.135 m`) + cached geodesic + bbox tube + cross-track steering (`_ct_steer`) + error-weighted servo | `4/4` `10.0/10` | `581` / `559` | `0.77 cm / 0.26°` | `19.71 s` (`1,551 ms`) | [`versions/v2_neon_v2/README.md`](versions/v2_neon_v2/README.md) |
-| **v3 (`neon_v3`)** | [`"neon_v3"`](source/gridnav/agent.py#L92-L101) | **C99 exact A\*** (`eps=1.00`, `35×` faster) + **Cross-height `DVO-SE2`** (`dz=+0.048 m`) + **GNC-DCS PGO** + early-fork `1.85 m` wall check | `4/4` `10.0/10` | `594` *(138 appr)* | **`0.51 cm / 0.08°`** | `17.94 s` (`209 ms`) | [`versions/v3_neon_v3/README.md`](versions/v3_neon_v3/README.md) |
+| **v3 (`neon_v3`)** | [`"neon_v3"`](source/gridnav/agent.py#L92-L101) | **C99 exact A\*** (`eps=1.00`, `35×` faster) + **Cross-height `DVO-SE2`** (`dz=+0.048 m`) + early-fork `1.85 m` wall check | `4/4` `10.0/10` | `594` *(138 appr)* | **`0.51 cm / 0.08°`** | `17.94 s` (`209 ms`) | [`versions/v3_neon_v3/README.md`](versions/v3_neon_v3/README.md) |
 | **v4 (`neon_v4`)** | [`"neon_v4"`](source/gridnav/agent.py#L106-L118) | **Vectorized `1.6 ms` perception/EKF** (`8.2×` & `40.3×`) + **C99 5 mm `micro_dock_c`** + `TURN/2` yaw floor (`0` `CHECKIN-noplan`) + **3-DOF Kalman servo** + **Joint Vis-Geo target** + **Dormant 360° recovery** | **`4/4` `10.0/10`** | **`526`** *(58 appr)* | `0.93 cm / 0.64°` | **`5.06 s` (`174 ms`)** | [`versions/v4_neon_v4/README.md`](versions/v4_neon_v4/README.md) |
 
 ---
@@ -45,8 +45,8 @@ Click any link to jump directly to the exact implementation line on GitHub (see 
 |---|---|---|---|---|
 | **1** | **Perception** (Monocular RGB → 320-ray metric scan) | [`observe.py : extract()`](source/gridnav/observe.py#L61-L103) | [`floor_mask()`](source/gridnav/observe.py#L37-L49), [`sky_mask()`](source/gridnav/observe.py#L52-L53), [`geometry.py`](source/gridnav/geometry.py#L101-L114) | `WALL_ABOVE=0.0910 m`, `FX=92.0`, `float32` horizon slices `[:123]`/`[117:]` (`0.57 ms/frame`) |
 | **2** | **Localization** (Scan-to-map EKF + global recovery) | [`track.py : Tracker.update()`](source/gridnav/track.py#L361-L425) | [`_orient()`](source/gridnav/track.py#L130-L170), [`field_residuals()`](source/gridnav/track.py#L703-L735), [`MapField`](source/gridnav/track.py#L651-L700), [`_localize()`](source/gridnav/agent.py#L495-L532), [`_global_recover()`](source/gridnav/agent.py#L534-L614) | Vectorized 2×2 PCA (`0.15 ms`), `gate=0.06 m`, Huber `z<2.0`, 360° recovery at `rej_streak≥3` |
-| **3** | **Environment Representation** (Offline lattice SLAM + online verify) | [`build_map.py : build()`](source/gridnav/build_map.py#L428-L537) | [`track_traj()`](source/gridnav/build_map.py#L132-L249), [`retrack()`](source/gridnav/build_map.py#L573-L614), [`vo_v2.py : direct_se2_vo()`](source/gridnav/vo_v2.py#L300-L443), [`pgo.py : optimize_se2()`](source/gridnav/pgo.py#L41-L194), [`mapping.py : WallEvidence`](source/gridnav/mapping.py#L22-L150), [`_verify_walls()`](source/gridnav/agent.py#L616-L677) | `CELL=0.20 m`, `LATTICE=0.40 m`, front-cone scrape `depth[100:220]<0.13 m`, `verify_range=1.85 m` |
-| **4** | **Goal Localization** (360° raycast + offline RootSIFT) | [`target.py : localize_visual()`](source/gridnav/target.py#L146-L338) | [`localize()`](source/gridnav/target.py#L98-L139), [`range_profile()`](source/gridnav/target.py#L47-L73), [`score_profile()`](source/gridnav/target.py#L76-L83) | `TARGET_TOP_K=13.00`, `TARGET_BOT_K=14.89`, keyframe radius `0.65 m`, `inliers≥14` (`0.04 cm` on `51×51`) |
+| **3** | **Environment Representation** (Offline lattice SLAM + online verify) | [`build_map.py : build()`](source/gridnav/build_map.py#L428-L537) | [`track_traj()`](source/gridnav/build_map.py#L132-L249), [`retrack()`](source/gridnav/build_map.py#L573-L614), [`vo_v2.py : direct_se2_vo()`](source/gridnav/vo_v2.py#L300-L443), [`mapping.py : WallEvidence`](source/gridnav/mapping.py#L22-L150), [`_verify_walls()`](source/gridnav/agent.py#L616-L677) | `CELL=0.20 m`, `LATTICE=0.40 m`, front-cone scrape `depth[100:220]<0.13 m`, `verify_range=1.85 m` |
+| **4** | **Goal Localization** (360° raycast + offline RootSIFT) | [`target.py : localize_visual()`](source/gridnav/target.py#L146-L338) | [`localize()`](source/gridnav/target.py#L98-L139), [`range_profile()`](source/gridnav/target.py#L47-L73), [`score_profile()`](source/gridnav/target.py#L76-L83) | `TARGET_TOP_K=13.00`, `TARGET_BOT_K=14.89`, keyframe radius `0.65 m`, `inliers≥14` (refinement shift `0.37–1.00 cm`) |
 | **5** | **Planning & Control** (C99 exact A\* + 5 mm micro-dock) | [`planner.py : plan_route()`](source/gridnav/planner.py#L305-L482) & [`micro_dock()`](source/gridnav/planner.py#L485-L529) | [`astar_c.c : plan_route_c()`](source/gridnav/astar_c.c#L222), [`string_pull_c()`](source/gridnav/astar_c.c#L393), [`micro_dock_c()`](source/gridnav/astar_c.c#L436), [`_replan()`](source/gridnav/agent.py#L940-L1032), [`_local_repair()`](source/gridnav/agent.py#L912-L938) | `clearance=0.10 m`, `clr_pref=0.135 m`, `plan_eps=1.00`, `micro_res=0.005 m`, `aim_yaw_tol=0.032 rad` (`≥ TURN/2`) |
 | **6** | **Check-in Decision** (Cross-height `DVO-SE2` + Kalman servo) | [`agent.py : GridNavAgent.act()`](source/gridnav/agent.py#L1051-L1146) | [`_servo_update()`](source/gridnav/agent.py#L403-L481), [`_goal_relative_dvo()`](source/gridnav/agent.py#L307-L358), [`_goal_relative()`](source/gridnav/agent.py#L360-L401) | `dz=+0.048 m`, `servo_pos_tol=0.0085 m`, `servo_yaw_tol=0.034 rad`, `tight_ticks=16`, `relaxed_pos_tol=0.018 m` |
 
@@ -62,6 +62,17 @@ All 4 official challenge scales (`21×21` through `51×51`) cleared at **`10.0/1
 | **`31×31` Midterm** | `7334034f4eb3` | `a3cf645d48af` | **`10.0/10`** | `1.000` | `653` (`533`) | `40` (`20`) | `0.67 cm` | `0.20°` | `7.0 cm` | **`5.41 s`** (`8.3 / 162 ms`) | `CHECKIN` |
 | **`41×41` Large** | `fa948e96c322` | `e7f01c018c69` | **`10.0/10`** | `1.000` | `445` (`436`) | `46` (`26`) | `1.07 cm` | `1.13°` | `8.1 cm` | **`4.99 s`** (`11.2 / 190 ms`) | `CHECKIN` |
 | **`51×51` Extra Large** | `70594c50463a` | `545f81b75788` | **`10.0/10`** | `1.000` | `526` (`512`) | `58` (`32`) | `0.93 cm` | `0.64°` | `8.9 cm` | **`5.06 s`** (`9.6 / 174 ms`) | `CHECKIN` |
+
+Repeat runs on 2026-12-02, with source byte-identical to this release (`e1ffeb2`):
+
+| Maze | Challenge ID | Session ID | Score | SPL | Steps (`Plan`) | Approach (`Photo`) | Distance | Heading | Min Clr | Think Total (`Mean / Max`) | Final Action |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| **`21×21` Small** | `d86a8f47a756` | `476a82f50386` | **`10.0/10`** | `1.000` | `325` (`323`) | `16` (`9`) | `0.66 cm` | `2.39°` | `9.0 cm` | `2.06 s` (`6.3 / 163 ms`) | `CHECKIN` |
+| **`31×31` Midterm** | `7334034f4eb3` | `ebb9c4ac3c6e` | **`10.0/10`** | `1.000` | `701` (`533`) | `36` (`18`) | `0.65 cm` | `1.12°` | `6.0 cm` | `5.32 s` (`7.6 / 150 ms`) | `CHECKIN` |
+| **`41×41` Large** | `fa948e96c322` | `2cb27080c505` | **`10.0/10`** | `1.000` | `424` (`436`) | `33` (`15`) | `0.78 cm` | `1.75°` | `8.9 cm` | `3.75 s` (`8.8 / 148 ms`) | `CHECKIN` |
+| **`51×51` Extra Large** | `70594c50463a` | `7426735b0d2a` | **`10.0/10`** | `1.000` | `545` (`512`) | `71` (`51`) | `0.85 cm` | `1.08°` | `8.5 cm` | `4.42 s` (`8.1 / 149 ms`) | `CHECKIN` |
+
+**`neon_v4` server record: 8/8 at `10.0/10`, SPL `1.000`** (23 server runs over all profiles, 22 at `10.0/10`; see [`docs/RESULTS.md`](docs/RESULTS.md)).
 
 ---
 
@@ -80,7 +91,7 @@ Evaluated on an identical fresh `31×31` local maze (`seed=202`, 3 noisy explora
 ### 2. Offline Verification Suites
 - **48-Episode Paired CRN Stress Gauntlet** ([`benchmark_neon.py`](source/gridnav/benchmark_neon.py), tiers `T0–T2` across all 4 grids): **`neon_v4` = `100.0%` (`48/48`)** vs. `neon_v3` `97.9%` (`47/48`), `-40.7` mean ticks (`536.2 → 495.5`), `0` collisions, `0` `<7 cm` wall-clearance breaches.
 - **4-Maze Unseen Full-RGB Gauntlet** ([`rgb_gauntlet.py`](source/gridnav/rgb_gauntlet.py), unseen seeds `21:101, 31:202, 41:303, 51:404`): **`4/4` `10.0/10`**, `0.55 cm` median arrival error (vs `v3` `0.74 cm`), `1.95 s` mean think time.
-- **Kidnapped-Robot Recovery Test**: Dormant 360° recovery (`_global_recover`) adds `0 ms` on healthy runs and recovers a `+57 cm / +125°` teleport to `0.24 cm / 0.15°` in `177 ms` and a `180°` spin to `0.01 cm / 0.18°` in `154 ms`.
+- **Kidnapped-Robot Recovery Test** (offline; never triggered in the 23 live runs): Dormant 360° recovery (`_global_recover`) adds `0 ms` on healthy runs and recovers a `+57 cm / +125°` teleport to `0.24 cm / 0.15°` in `177 ms` and a `180°` spin to `0.01 cm / 0.18°` in `154 ms`.
 
 ---
 
@@ -93,17 +104,18 @@ neon_vis/
 ├── docs/
 │   ├── CODE_MAP.md                     # Complete file & function reference with clickable GitHub #L links
 │   ├── VERSIONS.md                     # Detailed v1 -> v2 -> v3 -> v4 evolution & ablation guide
-│   ├── RESULTS.md                      # Complete live (19 runs) + offline benchmark results
+│   ├── RESULTS.md                      # Complete live (23 runs) + offline benchmark results
 │   ├── FINAL_REPORT_MOCK.md            # Mock ROB-GY 6203 Final Report (51x51 challenge)
 │   ├── vis_neon_explorer.html          # Self-contained 5-tab interactive explorer
 │   └── assets/                         # High-DPI maps, benchmark charts, and failure-analysis figures
 ├── versions/
 │   ├── v1_neon/README.md               # v1 ("neon") architecture, hyperparameters & 4-grid live results
 │   ├── v2_neon_v2/README.md            # v2 ("neon_v2") ESDF centering, cross-track steer & 4-grid results
-│   ├── v3_neon_v3/README.md            # v3 ("neon_v3") C99 A*, DVO-SE2, GNC-DCS PGO & 4-grid results
+│   ├── v3_neon_v3/README.md            # v3 ("neon_v3") C99 A*, DVO-SE2 & 4-grid results
 │   └── v4_neon_v4/README.md            # v4 ("neon_v4") flagship: vectorized EKF, micro_dock_c, Kalman, Vis-Geo
 ├── results/
-│   ├── live_runs_summary.json          # All 19 verified live server sessions (21x21 to 51x51)
+│   ├── live_runs_summary.json          # All 23 verified live server sessions (21x21 to 51x51)
+│   ├── verify_ledger.py                # Cross-checks the ledger against cache/*/runs/*/result.json
 │   └── approaches_benchmark.json       # Distinct-approach benchmark JSON (VLAD vs VisualMap vs gridnav)
 └── source/
     ├── gridnav/                        # Core Metric Lattice SLAM & Navigation package
@@ -111,10 +123,10 @@ neon_vis/
     │   ├── geometry.py                 # Pinhole wall geometry, cell stubs & raycast primitives
     │   ├── track.py                    # Vectorized 2x2 PCA normals, 1 cm MapField & Huber EKF Tracker
     │   ├── vo_v2.py                    # Direct SE(2) Photometric Odometry (DVO-SE2) & hybrid VO
-    │   ├── pgo.py                      # GNC-DCS robust SE(2) pose-graph optimizer
+    │   ├── pgo.py                      # LEGACY, UNUSED: GNC-DCS SE(2) pose-graph prototype (imported by nothing)
     │   ├── mapping.py                  # Log-odds WallEvidence grid & maze cropping
     │   ├── build_map.py                # Offline multi-pass lattice SLAM & slip-trimmed map builder
-    │   ├── complete_map.py             # VLAD-assisted segment completion for fragmented trajectories
+    │   ├── complete_map.py             # MANUAL-ONLY VLAD-assisted segment completion (overwrites the cached map; not used by run_challenge)
     │   ├── target.py                   # 360° raycast + Joint Geometric-Visual RootSIFT goal localization
     │   ├── astar_c.c                   # C99 exact continuous-action A*, string_pull_c & 5 mm micro_dock_c
     │   ├── planner.py                  # Clearance EDT, geodesic, C99/Python A* wrapper & micro_dock()
