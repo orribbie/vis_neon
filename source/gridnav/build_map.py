@@ -619,54 +619,75 @@ AUTO_SIZES = range(21, AUTO_BUILD_SIZE + 1, 2)
 AUTO_WALL_FRAC = 0.95
 
 
-def size_evidence(occ, known, s: int) -> tuple[float, int, int, int]:
-    """Boundary-wall evidence at candidate size s on a bottom-left anchored crop:
-    returns (wall_frac_of_known, n_known, n_total, beyond_free).
-    Excludes row 0 / col 0 so forced bottom/left borders never count; counts observed wall
-    fraction among KNOWN cells on row s-1 / col s-1 (handles partially unexplored mazes like
-    41x41 where an unvisited corner leaves part of the outer wall unknown), and counts known
-    open wall slots strictly beyond [0:s, 0:s] so a larger maze is never truncated."""
-    n = int(occ.shape[0])
-    cells = [(s - 1, c) for c in range(1, s)] + [(r, s - 1) for r in range(1, s - 1)]
-    cells = [(r, c) for r, c in cells if r % 2 == 0 or c % 2 == 0]   # skip room centres
-    n_tot = len(cells)
-    n_kn = sum(bool(known[r, c]) for r, c in cells)
-    n_wl = sum(bool(known[r, c]) and occ[r, c] > 0.5 for r, c in cells)
-    wall_frac = (n_wl / n_kn) if n_kn > 0 else 0.0
+def infer_size(occ_canvas, known_canvas, spawn_canvas=None, sizes=AUTO_SIZES,
+               thresh: float = AUTO_WALL_FRAC, max_size: int = AUTO_BUILD_SIZE):
+    """Infer the true odd maze size directly on the full build canvas.
+
+    For each candidate odd size s < max_size, runs M.crop_maze(..., size=s) to find the
+    best-fitting s x s window (r0, c0) on the canvas — avoiding the failure mode where an
+    oversized 51x51 crop snaps to the right/top outer wall of a smaller maze instead of
+    bottom/left. Picks the smallest s whose 4-side, top+right and bottom+left observed
+    borders are >= thresh wall (with >= max(8, 20%) of each half-border observed) and that
+    drops <= 2 known open corridor cells compared to the max_size crop.
+    Returns (size, (r0, c0), scores)."""
+    n = int(occ_canvas.shape[0])
+    max_size = min(int(max_size), n)
     cand = np.ones((n, n), dtype=bool)
     cand[1::2, 1::2] = False
-    open_kn = known & cand & (occ <= 0.5)
-    beyond_free = int(open_kn[s:, :].sum() + open_kn[:s, s:].sum()) if s < n else 0
-    return wall_frac, n_kn, n_tot, beyond_free
-
-
-def infer_size(occ, known, sizes=AUTO_SIZES, thresh: float = AUTO_WALL_FRAC):
-    """Smallest odd maze size s in sizes whose observed boundary cells on row/col s-1 are
-    >= thresh wall (with at least max(8, 20%) of boundary slots observed) and with 0 known
-    open corridor cells strictly beyond s. Spawn is always maze cell (13, 1) facing +x, so
-    crop_maze anchors the maze at row 0 / col 0 of the crop. Returns (s, scores); s is the
-    crop size itself when no smaller size qualifies (an oversized crop is harmless)."""
-    n = int(occ.shape[0])
+    open_kn = known_canvas & cand & (occ_canvas <= 0.5)
+    total_open = int(open_kn.sum())
+    _, _, (r_max, c_max) = M.crop_maze(occ_canvas, known_canvas, size=max_size,
+                                       spawn_canvas=spawn_canvas)
+    base_out = total_open - int(open_kn[r_max:r_max + max_size, c_max:c_max + max_size].sum())
     scores = {}
     for s in sizes:
-        if s >= n:
+        if s >= max_size:
             break
-        wf, n_kn, n_tot, b_free = size_evidence(occ, known, s)
-        if n_kn > 0:
-            scores[int(s)] = {"wall_of_known": round(float(wf), 3), "known": int(n_kn),
-                              "total": int(n_tot), "beyond_free": int(b_free)}
-        if n_kn >= max(8, n_tot // 5) and wf >= thresh and b_free == 0:
-            return int(s), scores
-    return n, scores
+        _, _, (r0, c0) = M.crop_maze(occ_canvas, known_canvas, size=s, spawn_canvas=spawn_canvas)
+        o_raw = occ_canvas[r0:r0 + s, c0:c0 + s]
+        k_raw = known_canvas[r0:r0 + s, c0:c0 + s]
+        c_raw = cand[r0:r0 + s, c0:c0 + s]
+        b4 = np.zeros((s, s), dtype=bool)
+        b4[0, :] = b4[-1, :] = b4[:, 0] = b4[:, -1] = True
+        b4 &= c_raw
+        bk = b4 & k_raw
+        n_kn = int(bk.sum())
+        n_wl = int((bk & (o_raw > 0.5)).sum())
+        tr = np.zeros((s, s), dtype=bool)
+        tr[-1, 1:] = True
+        tr[1:-1, -1] = True
+        tr &= c_raw
+        bl = np.zeros((s, s), dtype=bool)
+        bl[0, :-1] = True
+        bl[1:-1, 0] = True
+        bl &= c_raw
+        tr_kn = int((tr & k_raw).sum())
+        tr_wl = int((tr & k_raw & (o_raw > 0.5)).sum())
+        tr_tot = int(tr.sum())
+        bl_kn = int((bl & k_raw).sum())
+        bl_wl = int((bl & k_raw & (o_raw > 0.5)).sum())
+        bl_tot = int(bl.sum())
+        extra_out = (total_open - int(open_kn[r0:r0 + s, c0:c0 + s].sum())) - base_out
+        wf4 = n_wl / max(1, n_kn)
+        wf_tr = tr_wl / max(1, tr_kn)
+        wf_bl = bl_wl / max(1, bl_kn)
+        scores[int(s)] = {"wall_4side": round(float(wf4), 3),
+                          "tr": f"{tr_wl}/{tr_kn}", "bl": f"{bl_wl}/{bl_kn}",
+                          "extra_out": int(extra_out)}
+        if (extra_out <= 2 and wf4 >= thresh
+                and tr_kn >= max(8, tr_tot // 5) and wf_tr >= thresh
+                and bl_kn >= max(8, bl_tot // 5) and wf_bl >= thresh):
+            return int(s), (int(r0), int(c0)), scores
+    return int(max_size), (int(r_max), int(c_max)), scores
 
 
-def recrop(res: dict, size: int) -> dict:
-    """Re-crop a build result to a smaller maze size anchored at the same offset (the outer
-    wall of the smaller maze becomes the forced border), without re-tracking anything."""
+def recrop(res: dict, size: int, offset: tuple[int, int] | None = None) -> dict:
+    """Re-crop a build result to size x size at offset (default: res['offset']), without
+    re-tracking anything."""
     size = int(size)
-    if size == int(res["occ"].shape[0]):
+    r0, c0 = (int(v) for v in (offset if offset is not None else res["offset"]))
+    if size == int(res["occ"].shape[0]) and (r0, c0) == tuple(int(v) for v in res["offset"]):
         return res
-    r0, c0 = (int(v) for v in res["offset"])
     o = np.array(res["occ_canvas"][r0:r0 + size, c0:c0 + size], dtype=float, copy=True)
     k = np.array(res["known_canvas"][r0:r0 + size, c0:c0 + size], dtype=bool, copy=True)
     border = np.zeros((size, size), dtype=bool)
@@ -674,25 +695,25 @@ def recrop(res: dict, size: int) -> dict:
     o[border] = 1
     k[border] = True
     out = dict(res)
-    out.update(occ=o, known=k, maze_size=size)
+    out.update(occ=o, known=k, offset=(r0, c0), maze_size=size)
     return out
 
 
 def build_auto(data_dir: Path, passes: int = 2, verbose=True, clean: bool = True,
                build_size: int = AUTO_BUILD_SIZE):
-    """build() at build_size, then infer the true maze size and re-crop to it."""
+    """build() at build_size, then infer the true maze size on the full canvas and crop."""
     res = build(data_dir, passes=passes, verbose=verbose, size=build_size, clean=clean)
-    r0, c0 = (int(v) for v in res["offset"])
-    oc_raw = res["occ_canvas"][r0:r0 + build_size, c0:c0 + build_size]
-    kn_raw = res["known_canvas"][r0:r0 + build_size, c0:c0 + build_size]
-    s, scores = infer_size(oc_raw, kn_raw)
+    sc = res["spawn_canvas"]
+    s, off, scores = infer_size(res["occ_canvas"], res["known_canvas"], spawn_canvas=sc,
+                                max_size=build_size)
     if verbose:
-        brief = {k: f"{v['wall_of_known']:.2f}({v['known']}/{v['total']},bf={v['beyond_free']})"
+        brief = {k: f"{v['wall_4side']:.2f}(TR={v['tr']},eo={v['extra_out']})"
                  for k, v in scores.items()}
-        print(f"auto size: boundary evidence {brief} -> maze size {s}x{s}"
+        print(f"auto size: canvas evidence {brief} -> maze size {s}x{s} offset {off} "
+              f"spawn ({sc[0] - off[0]}, {sc[1] - off[1]})"
               + ("" if s < build_size else " (no smaller outer wall found; using the build size)"),
               flush=True)
-    out = recrop(res, s)
+    out = recrop(res, s, offset=off)
     out["size_scores"] = scores
     out["build_size"] = int(build_size)
     return out
