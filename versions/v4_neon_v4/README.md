@@ -1,6 +1,6 @@
 # Version 4 — `neon_v4` (Flagship Release)
 
-**Profile definition:** [`source/gridnav/agent.py#L106-L118`](../../source/gridnav/agent.py#L106-L118)
+**Profile definition:** [`source/gridnav/agent.py#L107-L119`](../../source/gridnav/agent.py#L107-L119)
 
 `neon_v4` is our **flagship production controller**, combining `3.3×` lower live runtime (`17.78 s` combined across all 4 grids), **zero `CHECKIN-noplan`** across all 8 `neon_v4` server runs and the offline suites, **`100.0%` (`48/48`)** Paired CRN robustness, RootSIFT goal refinement (moved the goal `0.37–1.00 cm` on the 4 grids), and dormant 360° kidnapped-robot recovery.
 
@@ -12,14 +12,14 @@
 |---|---|---|---|
 | **1** | **Vectorized `float32` Horizon-Sliced Perception (`8.2×`)** | Eliminated `float64` upcasting in `floor_mask()` and sliced sky/floor search to `[:123]` and `[117:]`: **`4.651 → 0.569 ms`** (`0.00e+00` numerical depth difference) | [`observe.py : floor_mask()`](../../source/gridnav/observe.py#L37-L49), [`extract()`](../../source/gridnav/observe.py#L61-L103) |
 | **2** | **Closed-Form Vectorized 2×2 PCA Normals (`40.3×`)** | Replaced per-column SVD/eigen loops in `_orient()` with closed-form vectorized 2×2 covariance eigenvectors: **`5.873 → 0.146 ms`** (`max_eigvec_err = 3.33e-16`). Total perception + EKF dropped **`11.38 → 1.60 ms/tick`** | [`track.py : _orient()`](../../source/gridnav/track.py#L130-L170) |
-| **3** | **C99 5 mm `micro_dock_c` + Reachable `TURN/2` Yaw Floor** | Added tube-free `5 mm` final-approach A\* in C99 (`0.05–2.10 ms`) and enforced `eff_yaw_tol ≥ 0.5*TURN + 0.0015 = 0.0315 rad` (`aim_yaw_tol=0.032`, `servo_yaw_tol=0.034`). Fixed `sub_cm_touchup_9mm` from `80,001`-node timeout (`46.6 ms`) to **`60` nodes (`0.06 ms`, `1.87 mm`)** — **zero `CHECKIN-noplan`** | [`astar_c.c : micro_dock_c()`](../../source/gridnav/astar_c.c#L436), [`planner.py : micro_dock()`](../../source/gridnav/planner.py#L485-L529), [`agent.py : _micro_dock_plan()`](../../source/gridnav/agent.py#L689-L763) |
-| **4** | **3-DOF Diagonal Kalman Goal Filter + Plan Hysteresis** | Replaces 7-frame sliding median with recursive diagonal Kalman filtering and preserves active docking plans unless endpoint error exceeds tolerance — cut `51×51` approach ticks **`138 → 58`** (`594 → 526` total steps) | [`agent.py : _servo_update()`](../../source/gridnav/agent.py#L403-L481) |
+| **3** | **C99 5 mm `micro_dock_c` + Reachable `TURN/2` Yaw Floor** | Added tube-free `5 mm` final-approach A\* in C99 (`0.05–2.10 ms`) and enforced `eff_yaw_tol ≥ 0.5*TURN + 0.0015 = 0.0315 rad` (`aim_yaw_tol=0.032`, `servo_yaw_tol=0.034`). Fixed `sub_cm_touchup_9mm` from `80,001`-node timeout (`46.6 ms`) to **`60` nodes (`0.06 ms`, `1.87 mm`)** — **zero `CHECKIN-noplan`** | [`astar_c.c : micro_dock_c()`](../../source/gridnav/astar_c.c#L436), [`planner.py : micro_dock()`](../../source/gridnav/planner.py#L485-L529), [`agent.py : _micro_dock_plan()`](../../source/gridnav/agent.py#L824-L898) |
+| **4** | **3-DOF Diagonal Kalman Goal Filter + Plan Hysteresis** | Replaces 7-frame sliding median with recursive diagonal Kalman filtering and preserves active docking plans unless endpoint error exceeds tolerance — cut `51×51` approach ticks **`138 → 58`** (`594 → 526` total steps) | [`agent.py : _servo_update()`](../../source/gridnav/agent.py#L531-L609) |
 | **5** | **Joint Geometric + Visual Offline Target Localization** | Matches top raycast hypotheses against tracked offline keyframes within `0.65 m` using RootSIFT (`joint_cost = geo - min(3.0, 0.025*inliers)`). Refined on **4/4 real grids** (`276`, `59`, `40`, `77` inliers; shift `0.89 / 1.00 / 0.62 / 0.37 cm`). The geometric winner was never re-ranked (`reranked = false`), so aliasing resistance is untested on these grids | [`target.py : localize_visual()`](../../source/gridnav/target.py#L146-L338) |
-| **6** | **Dormant 360° Kidnapped-Robot Recovery** | Zero overhead (`0 ms`) on healthy ticks; activates only at `rej_streak ≥ 3` to relocalize globally across the lattice. Verified: recovers `+57 cm / +125°` teleport to **`0.24 cm / 0.15°` in `177 ms`** and `180°` spin to **`0.01 cm / 0.18°` in `154 ms`** | [`agent.py : _global_recover()`](../../source/gridnav/agent.py#L534-L614) |
+| **6** | **Dormant 360° Kidnapped-Robot Recovery** | Zero overhead (`0 ms`) on healthy ticks; activates only at `rej_streak ≥ 3` to relocalize globally across the lattice. Verified: recovers `+57 cm / +125°` teleport to **`0.24 cm / 0.15°` in `177 ms`** and `180°` spin to **`0.01 cm / 0.18°` in `154 ms`** | [`agent.py : _global_recover()`](../../source/gridnav/agent.py#L669-L749) |
 
 ---
 
-## Profile Parameters ([`agent.py#L106-L118`](../../source/gridnav/agent.py#L106-L118))
+## Profile Parameters ([`agent.py#L107-L119`](../../source/gridnav/agent.py#L107-L119))
 
 ```python
 "neon_v4": dict(

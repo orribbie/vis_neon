@@ -180,11 +180,11 @@ Total: 23 server runs, 22 at 10.0/10, and neon_v4 8/8.
 | Function | File : function |
 |---|---|
 | Perception | [`source/gridnav/observe.py : extract`](../source/gridnav/observe.py#L61-L103) |
-| Localization | [`source/gridnav/track.py : Tracker.update`](../source/gridnav/track.py#L361-L425), called from [`source/gridnav/agent.py : GridNavAgent._localize`](../source/gridnav/agent.py#L495-L532) |
+| Localization | [`source/gridnav/track.py : Tracker.update`](../source/gridnav/track.py#L361-L425), called from [`source/gridnav/agent.py : GridNavAgent._localize`](../source/gridnav/agent.py#L630-L667) |
 | Environment representation | [`source/gridnav/build_map.py : build`](../source/gridnav/build_map.py#L428-L537) + [`source/gridnav/mapping.py : WallEvidence`](../source/gridnav/mapping.py#L22-L150) |
 | Goal localization | [`source/gridnav/target.py : localize_visual`](../source/gridnav/target.py#L146-L338) |
 | Planning and control | [`source/gridnav/planner.py : plan_route`](../source/gridnav/planner.py#L305-L482) (C99 core [`astar_c.c : plan_route_c`](../source/gridnav/astar_c.c#L222)) |
-| Check-in decision | [`source/gridnav/agent.py : GridNavAgent.act`](../source/gridnav/agent.py#L1051-L1146) (`_servo_update`) |
+| Check-in decision | [`source/gridnav/agent.py : GridNavAgent.act`](../source/gridnav/agent.py#L1194-L1309) (`_servo_update`) |
 
 ### Disclosure (1 pt)
 

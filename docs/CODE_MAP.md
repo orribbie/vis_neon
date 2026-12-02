@@ -9,22 +9,23 @@ This document maps every conceptual component of **`neon_vis`** directly to its 
 | Rubric Function | Primary Implementation | Supporting / Helper Functions | Notes |
 |---|---|---|---|
 | **1. Perception** | [`source/gridnav/observe.py : extract()`](../source/gridnav/observe.py#L61-L103) | [`floor_mask()`](../source/gridnav/observe.py#L37-L49), [`sky_mask()`](../source/gridnav/observe.py#L52-L53), [`Scan`](../source/gridnav/observe.py#L30-L34), [`geometry.py : depth_from_top()`](../source/gridnav/geometry.py#L109-L110), [`depth_from_bottom()`](../source/gridnav/geometry.py#L113-L114) | Horizon-sliced `float32` sky/floor wall-edge extraction (`0.57 ms/frame`, `320` metric rays) |
-| **2. Localization** | [`source/gridnav/track.py : Tracker.update()`](../source/gridnav/track.py#L361-L425) | [`_orient()`](../source/gridnav/track.py#L130-L170), [`MapField`](../source/gridnav/track.py#L651-L700), [`field_residuals()`](../source/gridnav/track.py#L703-L735), [`agent.py : _localize()`](../source/gridnav/agent.py#L495-L532), [`_global_recover()`](../source/gridnav/agent.py#L534-L614) | Vectorized 2×2 PCA wall normals (`0.15 ms`), Huber EKF against `1 cm` `MapField`, dormant 360° kidnapped-robot recovery |
-| **3. Environment Representation** | [`source/gridnav/build_map.py : build()`](../source/gridnav/build_map.py#L428-L537) | [`track_traj()`](../source/gridnav/build_map.py#L132-L249), [`clean_prefix_len()`](../source/gridnav/build_map.py#L336-L400), [`retrack()`](../source/gridnav/build_map.py#L573-L614), [`mapping.py : WallEvidence`](../source/gridnav/mapping.py#L22-L150), [`vo_v2.py : direct_se2_vo()`](../source/gridnav/vo_v2.py#L300-L443), [`agent.py : _verify_walls()`](../source/gridnav/agent.py#L616-L677) | Multi-pass `0.40 m` lattice SLAM with front-cone scrape gating, 5-tick `DVO-SE2` VO, log-odds `WallEvidence` grid, and online `1.85 m` wall verification |
+| **2. Localization** | [`source/gridnav/track.py : Tracker.update()`](../source/gridnav/track.py#L361-L425) | [`_orient()`](../source/gridnav/track.py#L130-L170), [`MapField`](../source/gridnav/track.py#L651-L700), [`field_residuals()`](../source/gridnav/track.py#L703-L735), [`agent.py : _localize()`](../source/gridnav/agent.py#L630-L667), [`_global_recover()`](../source/gridnav/agent.py#L669-L749) | Vectorized 2×2 PCA wall normals (`0.15 ms`), Huber EKF against `1 cm` `MapField`, dormant 360° kidnapped-robot recovery |
+| **3. Environment Representation** | [`source/gridnav/build_map.py : build()`](../source/gridnav/build_map.py#L428-L537) | [`track_traj()`](../source/gridnav/build_map.py#L132-L249), [`clean_prefix_len()`](../source/gridnav/build_map.py#L336-L400), [`retrack()`](../source/gridnav/build_map.py#L573-L614), [`mapping.py : WallEvidence`](../source/gridnav/mapping.py#L22-L150), [`vo_v2.py : direct_se2_vo()`](../source/gridnav/vo_v2.py#L300-L443), [`agent.py : _verify_walls()`](../source/gridnav/agent.py#L751-L812) | Multi-pass `0.40 m` lattice SLAM with front-cone scrape gating, 5-tick `DVO-SE2` VO, log-odds `WallEvidence` grid, and online `1.85 m` wall verification |
 | **4. Goal Localization** | [`source/gridnav/target.py : localize_visual()`](../source/gridnav/target.py#L146-L338) | [`localize()`](../source/gridnav/target.py#L98-L139), [`range_profile()`](../source/gridnav/target.py#L47-L73), [`score_profile()`](../source/gridnav/target.py#L76-L83), [`candidates()`](../source/gridnav/target.py#L86-L95) | Coarse-to-fine 360° depth raycast (`nb=720→2880`) + offline RootSIFT keyframe confirmation (`joint_cost`) |
-| **5. Planning & Control** | [`source/gridnav/planner.py : plan_route()`](../source/gridnav/planner.py#L305-L482) & [`micro_dock()`](../source/gridnav/planner.py#L485-L529) | [`astar_c.c : plan_route_c()`](../source/gridnav/astar_c.c#L222), [`string_pull_c()`](../source/gridnav/astar_c.c#L393), [`micro_dock_c()`](../source/gridnav/astar_c.c#L436), [`Clearance`](../source/gridnav/planner.py#L80-L107), [`geodesic()`](../source/gridnav/planner.py#L110-L146), [`agent.py : _replan()`](../source/gridnav/agent.py#L940-L1032), [`_local_repair()`](../source/gridnav/agent.py#L912-L938), [`_micro_dock_plan()`](../source/gridnav/agent.py#L689-L763) | Compiled C99 exact continuous-action A\* (`eps=1.00`) with ESDF wall centering + C99 5 mm tube-free micro-docking enforcing `TURN/2` yaw reachability |
-| **6. Check-in Decision** | [`source/gridnav/agent.py : GridNavAgent.act()`](../source/gridnav/agent.py#L1051-L1146) | [`_servo_update()`](../source/gridnav/agent.py#L403-L481), [`_goal_relative_dvo()`](../source/gridnav/agent.py#L307-L358), [`_goal_relative()`](../source/gridnav/agent.py#L360-L401), [`wall_localization.py : estimate_pose()`](../source/wall_localization.py#L147-L224) | Cross-height (`dz=+0.048 m`) Direct SE(2) photometric goal servo + RootSIFT fallback, fused in a 3-DOF diagonal Kalman filter with plan-endpoint hysteresis |
+| **5. Planning & Control** | [`source/gridnav/planner.py : plan_route()`](../source/gridnav/planner.py#L305-L482) & [`micro_dock()`](../source/gridnav/planner.py#L485-L529) | [`astar_c.c : plan_route_c()`](../source/gridnav/astar_c.c#L222), [`string_pull_c()`](../source/gridnav/astar_c.c#L393), [`micro_dock_c()`](../source/gridnav/astar_c.c#L436), [`Clearance`](../source/gridnav/planner.py#L80-L107), [`geodesic()`](../source/gridnav/planner.py#L110-L146), [`agent.py : _replan()`](../source/gridnav/agent.py#L1075-L1167), [`_local_repair()`](../source/gridnav/agent.py#L1047-L1073), [`_micro_dock_plan()`](../source/gridnav/agent.py#L824-L898) | Compiled C99 exact continuous-action A\* (`eps=1.00`) with ESDF wall centering + C99 5 mm tube-free micro-docking enforcing `TURN/2` yaw reachability |
+| **6. Check-in Decision** | [`source/gridnav/agent.py : GridNavAgent.act()`](../source/gridnav/agent.py#L1194-L1309) | [`_servo_update()`](../source/gridnav/agent.py#L531-L609), [`_goal_relative_dvo()`](../source/gridnav/agent.py#L435-L486), [`_goal_relative()`](../source/gridnav/agent.py#L488-L529), [`wall_localization.py : estimate_pose()`](../source/wall_localization.py#L147-L224) | Cross-height (`dz=+0.048 m`) Direct SE(2) photometric goal servo + RootSIFT fallback, fused in a 3-DOF diagonal Kalman filter with plan-endpoint hysteresis |
 
 ---
 
 ## 2. Version Profile Definitions (`source/gridnav/agent.py`)
 
-All four versions live cleanly side by side in [`PROFILES`](../source/gridnav/agent.py#L43-L119):
+All four versions live cleanly side by side in [`PROFILES`](../source/gridnav/agent.py#L44-L138):
 
-- **`"neon"` (v1):** [`source/gridnav/agent.py#L69-L74`](../source/gridnav/agent.py#L69-L74) → [`versions/v1_neon/README.md`](../versions/v1_neon/README.md)
-- **`"neon_v2"` (v2):** [`source/gridnav/agent.py#L79-L88`](../source/gridnav/agent.py#L79-L88) → [`versions/v2_neon_v2/README.md`](../versions/v2_neon_v2/README.md)
-- **`"neon_v3"` (v3):** [`source/gridnav/agent.py#L92-L101`](../source/gridnav/agent.py#L92-L101) → [`versions/v3_neon_v3/README.md`](../versions/v3_neon_v3/README.md)
-- **`"neon_v4"` (v4 flagship):** [`source/gridnav/agent.py#L106-L118`](../source/gridnav/agent.py#L106-L118) → [`versions/v4_neon_v4/README.md`](../versions/v4_neon_v4/README.md)
+- **`"neon"` (v1):** [`source/gridnav/agent.py#L70-L75`](../source/gridnav/agent.py#L70-L75) → [`versions/v1_neon/README.md`](../versions/v1_neon/README.md)
+- **`"neon_v2"` (v2):** [`source/gridnav/agent.py#L80-L89`](../source/gridnav/agent.py#L80-L89) → [`versions/v2_neon_v2/README.md`](../versions/v2_neon_v2/README.md)
+- **`"neon_v3"` (v3):** [`source/gridnav/agent.py#L93-L102`](../source/gridnav/agent.py#L93-L102) → [`versions/v3_neon_v3/README.md`](../versions/v3_neon_v3/README.md)
+- **`"neon_v4"` (v4 flagship of scored runs):** [`source/gridnav/agent.py#L107-L119`](../source/gridnav/agent.py#L107-L119) → [`versions/v4_neon_v4/README.md`](../versions/v4_neon_v4/README.md)
+- **`"opus_v5"` (v4 + robustness fixes):** [`source/gridnav/agent.py#L136-L138`](../source/gridnav/agent.py#L136-L138) → see [`README.md`](../README.md#2-run-on-a-challenge)
 
 ---
 
@@ -78,6 +79,7 @@ All four versions live cleanly side by side in [`PROFILES`](../source/gridnav/ag
 | `track_traj()` | [`build_map.py#L132-L249`](../source/gridnav/build_map.py#L132-L249) | Per-trajectory multi-tick tracking with front-cone scrape gating (`depth[100:220] < 0.13 m`) and `DVO-SE2` VO |
 | `clean_prefix_len()` / `first_slip()` | [`build_map.py#L336-L400`](../source/gridnav/build_map.py#L336-L400), [`L553-L562`](../source/gridnav/build_map.py#L553-L562) | Prefix-sum slip detection that trims drifted trajectory tails before map fusion |
 | `build()` / `retrack()` | [`build_map.py#L428-L537`](../source/gridnav/build_map.py#L428-L537), [`L573-L614`](../source/gridnav/build_map.py#L573-L614) | Multi-pass offline SLAM pipeline producing `gridnav-map.npz` (`occ`, `known`, `llr`, `poses_traj_*`) |
+| `infer_size()` / `build_auto()` / `preflight()` | [`L631-L644`](../source/gridnav/build_map.py#L631-L644), [`L665-L677`](../source/gridnav/build_map.py#L665-L677), [`L680-L713`](../source/gridnav/build_map.py#L680-L713) | Automatic maze-size inference (`--size auto`, 95% outer wall check) and input-data preflight validation |
 | `complete_map.py : complete()` | [`complete_map.py#L284-L490`](../source/gridnav/complete_map.py#L284-L490) | **Manual-only** VLAD-assisted segment recovery, never called by `run_challenge.py`. It overwrites `gridnav-map.npz` and deletes the mission/quality cache, so do not run it on a live cache. Attempt 1 on `70594c50463a` used it once by hand. |
 
 ### [`target.py`](../source/gridnav/target.py) — Goal Localization
@@ -101,17 +103,17 @@ All four versions live cleanly side by side in [`PROFILES`](../source/gridnav/ag
 ### [`agent.py`](../source/gridnav/agent.py) — Closed-Loop Navigation & Check-in Controller
 | Symbol | Lines | Purpose |
 |---|---|---|
-| `PROFILES` | [`L43-L119`](../source/gridnav/agent.py#L43-L119) | Versioned parameter presets (`v1`, `neon`, `neon_v2`, `neon_v3`, `neon_v4`) |
-| `prepare()` | [`L148-L231`](../source/gridnav/agent.py#L148-L231) | Offline mission preparation: map build/load, map quality audit, optimistic wall selection, and target localization |
-| `GridNavAgent._goal_relative_dvo()` | [`L307-L358`](../source/gridnav/agent.py#L307-L358) | Live→Target Direct SE(2) Photometric alignment (`dz=+0.048 m`) across visible target views |
-| `GridNavAgent._goal_relative()` | [`L360-L401`](../source/gridnav/agent.py#L360-L401) | Wall-masked RootSIFT relative-pose fallback (`wall_localization.py`) |
-| `GridNavAgent._servo_update()` | [`L403-L481`](../source/gridnav/agent.py#L403-L481) | Fuses live photo goal measurements via 3-DOF diagonal Kalman filter (`use_kalman_servo`) with plan-endpoint hysteresis |
-| `GridNavAgent._localize()` | [`L495-L532`](../source/gridnav/agent.py#L495-L532) | Per-tick EKF localization with innovation/jump gating and rejection-streak tracking |
-| `GridNavAgent._global_recover()` | [`L534-L614`](../source/gridnav/agent.py#L534-L614) | Dormant 360° kidnapped-robot global relocalization (`0 ms` when healthy; triggers at `rej_streak ≥ 3`) |
-| `GridNavAgent._verify_walls()` | [`L616-L677`](../source/gridnav/agent.py#L616-L677) | Online verification of weak/optimistic map walls within `verify_range=1.85 m` |
-| `GridNavAgent._micro_dock_plan()` | [`L689-L763`](../source/gridnav/agent.py#L689-L763) | Calls `micro_dock()` inside `SERVO_RANGE` for sub-cm final alignment |
-| `GridNavAgent._local_repair()` / `_replan()` | [`L912-L1032`](../source/gridnav/agent.py#L912-L1032) | Bounded `+30`-tick plan rejoin with full C99 A\* fallback |
-| `GridNavAgent.act()` | [`L1051-L1146`](../source/gridnav/agent.py#L1051-L1146) | Per-tick closed-loop decision loop returning action bitmask or `Action.CHECKIN` |
+| `PROFILES` | [`L44-L138`](../source/gridnav/agent.py#L44-L138) | Versioned parameter presets (`v1`, `neon`, `neon_v2`, `neon_v3`, `neon_v4`, `opus_v5`) |
+| `prepare()` / `_prepare_mission()` | [`L215-L356`](../source/gridnav/agent.py#L215-L356) | Offline mission preparation: preflight check, auto-size map build/load with sha256 cache keys, target localization, and atomic map publication |
+| `GridNavAgent._goal_relative_dvo()` | [`L435-L486`](../source/gridnav/agent.py#L435-L486) | Live→Target Direct SE(2) Photometric alignment (`dz=+0.048 m`) across visible target views |
+| `GridNavAgent._goal_relative()` | [`L488-L529`](../source/gridnav/agent.py#L488-L529) | Wall-masked RootSIFT relative-pose fallback (`wall_localization.py`) |
+| `GridNavAgent._servo_update()` | [`L531-L609`](../source/gridnav/agent.py#L531-L609) | Fuses live photo goal measurements via 3-DOF diagonal Kalman filter (`use_kalman_servo`) with plan-endpoint hysteresis |
+| `GridNavAgent._localize()` | [`L630-L667`](../source/gridnav/agent.py#L630-L667) | Per-tick EKF localization with innovation/jump gating and rejection-streak tracking |
+| `GridNavAgent._global_recover()` | [`L669-L749`](../source/gridnav/agent.py#L669-L749) | Dormant 360° kidnapped-robot global relocalization (`0 ms` when healthy; triggers at `rej_streak ≥ 3`) |
+| `GridNavAgent._verify_walls()` | [`L751-L812`](../source/gridnav/agent.py#L751-L812) | Online verification of weak/optimistic map walls within `verify_range=1.85 m` |
+| `GridNavAgent._micro_dock_plan()` | [`L824-L898`](../source/gridnav/agent.py#L824-L898) | Calls `micro_dock()` inside `SERVO_RANGE` for sub-cm final alignment |
+| `GridNavAgent._local_repair()` / `_replan()` | [`L1047-L1167`](../source/gridnav/agent.py#L1047-L1167) | Bounded `+30`-tick plan rejoin with full C99 A\* fallback |
+| `GridNavAgent.act()` | [`L1194-L1309`](../source/gridnav/agent.py#L1194-L1309) | Per-tick closed-loop decision loop returning action bitmask or `Action.CHECKIN` |
 
 ---
 
@@ -119,7 +121,7 @@ All four versions live cleanly side by side in [`PROFILES`](../source/gridnav/ag
 
 | File | Key Symbol(s) | Purpose |
 |---|---|---|
-| [`source/gridnav/run_challenge.py`](../source/gridnav/run_challenge.py) | [`main()`](../source/gridnav/run_challenge.py#L62-L153) | Official evaluation-server runner (`--prepare-only`, `--profile`) with trace & record saving |
+| [`source/gridnav/run_challenge.py`](../source/gridnav/run_challenge.py) | [`main()`](../source/gridnav/run_challenge.py#L130-L245), [`robust_act()`](../source/gridnav/run_challenge.py#L89-L127), [`clib_status()`](../source/gridnav/run_challenge.py#L69-L77) | Official evaluation-server runner (`--prepare-only`, `--online-approved`, `--size auto|N`, `--profile`), C99 library gate, exception-safe live loop, trace & record saving |
 | [`source/gridnav/quality.py`](../source/gridnav/quality.py) | [`assess()`](../source/gridnav/quality.py#L164-L214), [`blocking_walls()`](../source/gridnav/quality.py#L114-L131) | Offline map quality audit (contradictions, goal margin, weak blocking walls) |
 | [`source/gridnav/benchmark_approaches.py`](../source/gridnav/benchmark_approaches.py) | [`AutoVLADBaselineAgent`](../source/gridnav/benchmark_approaches.py#L48-L110), [`run_benchmark()`](../source/gridnav/benchmark_approaches.py#L166-L287) | Head-to-head 3-paradigm comparison (VLAD vs. VisualMap vs. `gridnav`) |
 | [`source/gridnav/benchmark_neon.py`](../source/gridnav/benchmark_neon.py) | [`PerturbedAgent`](../source/gridnav/benchmark_neon.py#L48-L64), [`run_episode()`](../source/gridnav/benchmark_neon.py#L67-L142) | 48-episode Paired CRN perturbation gauntlet (`T0–T2`) |

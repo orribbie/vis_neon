@@ -1,6 +1,6 @@
 # Version 2 — `neon_v2` (ESDF Wall Centering & Cross-Track Steering)
 
-**Profile definition:** [`source/gridnav/agent.py#L79-L88`](../../source/gridnav/agent.py#L79-L88)
+**Profile definition:** [`source/gridnav/agent.py#L80-L89`](../../source/gridnav/agent.py#L80-L89)
 
 `neon_v2` focused on **corridor safety margin, tighter docking accuracy, and bounding worst-case Python replan costs** via ESDF soft wall-centering, cached geodesic heuristics, bounding-box corridor tubes, adaptive cross-track steering (`_ct_steer`), and error-weighted visual servoing.
 
@@ -11,13 +11,13 @@
 | Upgrade | Mechanism | Code Pointer |
 |---|---|---|
 | **ESDF Soft Wall Centering** | Adds a continuous quadratic penalty (`clr_pref=0.135 m`, `clr_weight=35.0`) when clearance drops below `13.5 cm`, naturally steering curved trajectories down corridor midlines | [`planner.py : plan_route()`](../../source/gridnav/planner.py#L305-L482) |
-| **Cached Geodesic + BBox Tube** | Caches Dijkstra geodesic maps per goal cell (`_get_cached_geo()`) and caps A\* node budgets (`max_replan_nodes=120k`, `tight_replan_nodes=45k`, `rejoin_nodes=25k`) | [`agent.py : _get_cached_geo()`](../../source/gridnav/agent.py#L681-L687) |
-| **Adaptive Cross-Track Steering** | Lightweight open-corridor steering (`_ct_steer()`) attempting to correct small lateral drift without triggering full A\* replans | [`agent.py : _ct_steer()`](../../source/gridnav/agent.py#L844-L910) |
-| **Tighter Error-Weighted Photo Servo** | Tightened docking thresholds (`servo_pos_tol=1.4 cm`, `aim_pos_tol=1.1 cm`) with relaxation after `tight_ticks=15` (`relaxed_pos_tol=2.4 cm`) and inverse-error weighting | [`agent.py : _servo_update()`](../../source/gridnav/agent.py#L403-L481) |
+| **Cached Geodesic + BBox Tube** | Caches Dijkstra geodesic maps per goal cell (`_get_cached_geo()`) and caps A\* node budgets (`max_replan_nodes=120k`, `tight_replan_nodes=45k`, `rejoin_nodes=25k`) | [`agent.py : _get_cached_geo()`](../../source/gridnav/agent.py#L816-L822) |
+| **Adaptive Cross-Track Steering** | Lightweight open-corridor steering (`_ct_steer()`) attempting to correct small lateral drift without triggering full A\* replans | [`agent.py : _ct_steer()`](../../source/gridnav/agent.py#L979-L1045) |
+| **Tighter Error-Weighted Photo Servo** | Tightened docking thresholds (`servo_pos_tol=1.4 cm`, `aim_pos_tol=1.1 cm`) with relaxation after `tight_ticks=15` (`relaxed_pos_tol=2.4 cm`) and inverse-error weighting | [`agent.py : _servo_update()`](../../source/gridnav/agent.py#L531-L609) |
 
 ---
 
-## Profile Parameters ([`agent.py#L79-L88`](../../source/gridnav/agent.py#L79-L88))
+## Profile Parameters ([`agent.py#L80-L89`](../../source/gridnav/agent.py#L80-L89))
 
 ```python
 "neon_v2": dict(

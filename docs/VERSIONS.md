@@ -1,6 +1,6 @@
 # Version Evolution (`v1 → v4`)
 
-All four versions of **`neon_vis`** share the same clean, modular package ([`source/gridnav/`](../source/gridnav/)) and are selectable at runtime via `--profile <neon|neon_v2|neon_v3|neon_v4>` defined in [`PROFILES` (`source/gridnav/agent.py#L43-L119`)](../source/gridnav/agent.py#L43-L119).
+All four versions of **`neon_vis`** share the same clean, modular package ([`source/gridnav/`](../source/gridnav/)) and are selectable at runtime via `--profile <neon|neon_v2|neon_v3|neon_v4>` defined in [`PROFILES` (`source/gridnav/agent.py#L44-L138`)](../source/gridnav/agent.py#L44-L138).
 
 ![Distinct Approaches, 5-Tick VO Paradigms, and Live 51x51 Evolution](assets/report_fig2_approaches_and_evolution.png)
 
@@ -10,7 +10,7 @@ All four versions of **`neon_vis`** share the same clean, modular package ([`sou
 
 | Capability | **v1 (`neon`)** | **v2 (`neon_v2`)** | **v3 (`neon_v3`)** | **v4 (`neon_v4`)** |
 |---|---|---|---|---|
-| **Profile Link** | [`agent.py#L69-L74`](../source/gridnav/agent.py#L69-L74) | [`agent.py#L79-L88`](../source/gridnav/agent.py#L79-L88) | [`agent.py#L92-L101`](../source/gridnav/agent.py#L92-L101) | [`agent.py#L106-L118`](../source/gridnav/agent.py#L106-L118) |
+| **Profile Link** | [`agent.py#L70-L75`](../source/gridnav/agent.py#L70-L75) | [`agent.py#L80-L89`](../source/gridnav/agent.py#L80-L89) | [`agent.py#L93-L102`](../source/gridnav/agent.py#L93-L102) | [`agent.py#L107-L119`](../source/gridnav/agent.py#L107-L119) |
 | **Per-Version README** | [`v1_neon`](../versions/v1_neon/README.md) | [`v2_neon_v2`](../versions/v2_neon_v2/README.md) | [`v3_neon_v3`](../versions/v3_neon_v3/README.md) | [`v4_neon_v4`](../versions/v4_neon_v4/README.md) |
 | **Perception (`observe.py`)** | `float64` full-frame (`4.65 ms`) | `float64` full-frame (`4.65 ms`) | `float64` full-frame (`4.65 ms`) | **`float32` horizon-sliced (`0.57 ms`, `8.2×`)** |
 | **Wall Normals (`_orient`)** | Python loop (`5.87 ms`) | Python loop (`5.87 ms`) | Python loop (`5.87 ms`) | **Closed-form vectorized 2×2 PCA (`0.15 ms`, `40.3×`)** |
