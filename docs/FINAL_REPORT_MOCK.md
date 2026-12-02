@@ -12,9 +12,9 @@ which matches the server's `result.json` files (check with `python results/verif
 ## Slide 1 — Title and Declaration
 
 **Robot Perception Course Project**
-**Final Report: TODO(final)[Team Name]**
-TODO(final)[Team Member1 Name] (TODO NetID1)
-TODO(final)[Team Member2 Name] (TODO NetID2)
+**Final Report: TODO(team)[Team Name]**
+TODO(team)[Team Member1 Name] (TODO(team)NetID1)
+TODO(team)[Team Member2 Name] (TODO(team)NetID2)
 
 | Declaration | Your answer |
 |---|---|

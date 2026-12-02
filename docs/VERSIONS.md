@@ -14,7 +14,7 @@ All four versions of **`neon_vis`** share the same clean, modular package ([`sou
 | **Per-Version README** | [`v1_neon`](../versions/v1_neon/README.md) | [`v2_neon_v2`](../versions/v2_neon_v2/README.md) | [`v3_neon_v3`](../versions/v3_neon_v3/README.md) | [`v4_neon_v4`](../versions/v4_neon_v4/README.md) |
 | **Perception (`observe.py`)** | `float64` full-frame (`4.65 ms`) | `float64` full-frame (`4.65 ms`) | `float64` full-frame (`4.65 ms`) | **`float32` horizon-sliced (`0.57 ms`, `8.2×`)** |
 | **Wall Normals (`_orient`)** | Python loop (`5.87 ms`) | Python loop (`5.87 ms`) | Python loop (`5.87 ms`) | **Closed-form vectorized 2×2 PCA (`0.15 ms`, `40.3×`)** |
-| **5-Tick Offline VO** | Legacy ORB (`8.5%` outliers) | Legacy ORB (`8.5%` outliers) | **`DVO-SE2` (`100%` cov, `0%` out, `0.56 cm`)** | **`DVO-SE2` + Hybrid (`100%` cov, `0%` out)** |
+| **5-Tick Offline VO** | Legacy ORB (`8.5%` outliers) | Legacy ORB (`8.5%` outliers) | **`DVO-SE2` (`100%` cov, `0%` out, `0.56 cm`)** | **`DVO-SE2` (`100%` cov, `0%` out, `0.56 cm`)** |
 | **Offline drift handling** | Pairwise prefix trim | Pairwise prefix trim | Pairwise prefix trim | Pairwise prefix trim |
 | **Target Localization** | 360° raycast depth only | 360° raycast depth only | 360° raycast depth only | **Raycast + RootSIFT refinement** (moved goal `0.37–1.00 cm` on the 4 grids; never re-ranked) |
 | **Global Planner** | Python weighted A\* (`eps=1.08`) | Python ESDF A\* (`eps=1.08/1.25`) | **C99 exact ESDF A\* (`eps=1.00`, `35×`)** | **C99 exact ESDF A\* (`eps=1.00`, `35×`)** |
