@@ -60,10 +60,27 @@
   "goal_51x51_comparison": {
     "vlad_top1_frame": "traj_1/415.jpg",
     "vlad_top1_sim": 0.229,
-    "vlad_err_m": 0.093,
+    "vlad_offset_from_v4_goal_m": 0.093,
     "vlad_time_s": 223.11,
-    "depth_only_err_cm": 0.4,
-    "vis_geo_v4_err_cm": 0.04,
-    "vis_geo_v4_inliers": 77
+    "vis_geo_v4_inliers": 77,
+    "vis_geo_v4_refine_shift_cm": 0.37,
+    "note": "Server mazes have no ground truth. The former depth_only_err_cm (0.4) and vis_geo_v4_err_cm (0.04) were measured against the refined goal itself (circular) and are withdrawn. vlad offset is relative to the neon_v4 goal estimate."
+  },
+  "goal_localization_all_grids": {
+    "source": "cache/<id>/gridnav-mission-neon_v4.json : visual_target",
+    "vis_shift_cm": {
+      "21x21": 0.89,
+      "31x31": 1.0,
+      "41x41": 0.62,
+      "51x51": 0.37
+    },
+    "vis_inliers": {
+      "21x21": 276,
+      "31x31": 59,
+      "41x41": 40,
+      "51x51": 77
+    },
+    "reranked_any": false,
+    "unseen_rgb_gauntlet_median_arrival_err_cm": 0.55
   }
 }
