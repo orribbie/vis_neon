@@ -28,7 +28,7 @@ This repository holds six versions of one navigation stack, `neon_v1` → `neon_
 | **v4** · `neon_v4` | 1.6 ms perception + EKF, 5 mm C99 micro-dock, Kalman goal filter, RootSIFT goal refinement, 360° recovery | 9/9, median 8.5 mm | Attempt 1: 40.92 mm | [Write-up](archived_versions/v4_neon_v4/README.md) · [Code](source/gridnav/agent.py#L107) |
 | **v5** · `neon_v5` | Subpixel wall edges, DVO v5, PnP check, 3 mm dock (separate code line) | 1/1, 4.41 mm | Attempt 2: 3.59 mm | [Write-up](archived_versions/v5_neon_v5/README.md) · [Code (tag)](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) |
 | **v5.5** · `neon_v5.5` | DVO checked against RootSIFT (restart on disagreement) + millimetre fine docking | 3/3, median 0.89 mm | | [Write-up](archived_versions/v5_5_dev_ablation/README.md) · [Code](source/gridnav/agent.py#L205) |
-| **v6** · `neon_v6` | v5.5 + a 360° four-photo calibration spin. **The version on `main`.** | **5/5, median 0.87 mm** | **Attempt 3: 3.18 mm** (selected) | [This page](#pipeline) · [Code](source/gridnav/agent.py#L191) |
+| 🏆 **v6** · `neon_v6` | v5.5 + a 360° four-photo calibration spin. **The version on `main`.** | **5/5, median 0.87 mm** | **Attempt 3: 3.18 mm** (selected) | [This page](#pipeline) · [Code](source/gridnav/agent.py#L191) |
 
 <sub>Every practice and final run scored by the course server; "at 10/10" is the full score. v1's one miss was a <code>51×51</code> run whose goal landed one lattice period (<code>0.4 m</code>) off. All 39 runs: <a href="docs/RESULTS.md"><code>docs/RESULTS.md</code></a> · side-by-side architecture: <a href="docs/VERSIONS.md"><code>docs/VERSIONS.md</code></a>.</sub>
 
