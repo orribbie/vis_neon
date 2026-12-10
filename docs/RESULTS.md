@@ -1,6 +1,6 @@
 # Complete Results Ledger (`neon_vis`)
 
-All numbers below are backed by machine-readable logs in [`results/live_runs_summary.json`](../results/live_runs_summary.json) and [`results/approaches_benchmark.json`](../results/approaches_benchmark.json).
+All numbers below are backed by machine-readable logs (37 server runs as of 2026-12-09, checked by [`results/verify_ledger.py`](../results/verify_ledger.py)) in [`results/live_runs_summary.json`](../results/live_runs_summary.json) and [`results/approaches_benchmark.json`](../results/approaches_benchmark.json).
 
 | | |
 |---|---|
@@ -8,9 +8,32 @@ All numbers below are backed by machine-readable logs in [`results/live_runs_sum
 
 ---
 
-## 1. All 23 Live Evaluation Server Sessions (`21×21` through `51×51`)
+## 0. 2026-12-09: final challenge and `neon_v6` (12 server runs)
 
-23 server runs in total, 22 of them at `10.0/10`. `neon_v4` is **8/8 at `10.0/10`**: 4 runs on 2026-11-24, and 4 repeat runs on 2026-12-02 (`476a82f50386`, `ebb9c4ac3c6e`, `2cb27080c505`, `7426735b0d2a`) whose source files are byte-identical to release `e1ffeb2` (sha256 recorded in each `run-summary.json`). Every row is checked against the raw server `result.json` by `python results/verify_ledger.py`.
+Final challenge `8869523a7415` (41×41, 3 attempts per team) and the practice runs that validated `neon_v5.5` and `neon_v6`. `*` marks the selected run. Profiles are listed under their report names; the ledger keeps the development name in `profile_as_run` (`opus_v8` → `neon_v6`, `opus_v8a` → `neon_v5.5`). Attempt #2 (`de7781b5b449`) used an experimental `neon_v5` that is not in this repository, so only its server record is listed.
+
+| Time | Maze | Pipeline | Session | Score | SPL | Steps | Distance | Heading |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| 16:45 | 41x41 Large | `neon_v4` | `cd55debb929c` | 10/10 | 1.000 | 429 | 11.20 mm | 1.02° |
+| 20:22 | 41x41 Final | `neon_v4` | `ebd92e8dfadf` | 10/10 | 1.000 | 580 | 40.92 mm | 1.20° |
+| 21:02 | 41x41 Large | `neon_v5` | `39892da3affe` | 10/10 | 1.000 | 456 | 4.41 mm | 0.75° |
+| 21:23 | 41x41 Large | `opus_v7` | `80e335e022c4` | 10/10 | 1.000 | 462 | 4.91 mm | 1.35° |
+| 21:35 | 41x41 Final | `neon_v5` | `de7781b5b449` | 10/10 | 1.000 | 807 | 3.59 mm | 0.40° |
+| 22:05 | 41x41 Large | `neon_v5.5` | `b977e95be858` | 10/10 | 1.000 | 494 | 0.81 mm | 0.81° |
+| 22:32 | 41x41 Large | `neon_v6` | `abea072158a3` | 10/10 | 1.000 | 631 | 0.87 mm | 0.96° |
+| 22:37 | 51x51 Extra Large | `neon_v5.5` | `10dd5b727647` | 10/10 | 1.000 | 581 | 0.89 mm | 0.22° |
+| 22:38 | 51x51 Extra Large | `neon_v6` | `ef0277cd93b1` | 10/10 | 1.000 | 723 | 0.44 mm | 1.33° |
+| 22:40 | 41x41 Large | `neon_v5.5` | `1decf4f24414` | 10/10 | 1.000 | 593 | 1.02 mm | 1.44° |
+| 22:40 | 41x41 Large | `neon_v6` | `05463103e6a2` | 10/10 | 1.000 | 730 | 0.72 mm | 0.14° |
+| 22:43 | 41x41 Final | **`neon_v6`** | `30f7986ee19c`* | 10/10 | 1.000 | 698 | 3.18 mm | 1.34° |
+
+Local paired test (9 unseen 41×41 mazes × 3 noise seeds, ground truth from the simulator): median arrival `neon_v4` baseline 7.83 mm, + photo agreement 5.29 mm, `neon_v5.5` 2.01 mm, `neon_v6` 1.37 mm (33% under 1 mm). Figures and analysis: [README](../README.md#results); data: [`docs/figures/figure_data/`](figures/figure_data/).
+
+---
+
+## 1. All 24 Live Evaluation Server Sessions (`21×21` through `51×51`)
+
+24 server runs in total, 23 of them at `10.0/10`. `neon_v4` is **8/8 at `10.0/10`**: 4 runs on 2026-11-24, and 4 repeat runs on 2026-12-02 (`476a82f50386`, `ebb9c4ac3c6e`, `2cb27080c505`, `7426735b0d2a`) whose source files are byte-identical to release `e1ffeb2` (sha256 recorded in each `run-summary.json`). On 2026-12-09 one `opus_v6` smoke run (`1934e0c44cfd`, 41×41) scored `10.0/10` on a map rebuilt from scratch with the 2026-12-09 builder; its goal tour did not trigger, as expected on a good map (see [`REHEARSAL_20261209.md`](REHEARSAL_20261209.md)). Every row is checked against the raw server `result.json` by `python results/verify_ledger.py`.
 
 | Grid | Challenge ID | Profile | Session ID | Score | SPL | Steps (`Plan`) | Appr (`Ph`) | Dist (cm) | Head (°) | Min Clr (cm) | Think Total (`Mean / Max`) | Rej | Final Action |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -30,6 +53,7 @@ All numbers below are backed by machine-readable logs in [`results/live_runs_sum
 | **`41×41`** | `fa948e96c322` | `neon_v3` | `517fb66faa10` | `10.0` | `1.000` | `445` (`433`) | `45` (`25`) | `0.44` | `1.26` | `8.9` | `12.51 s` (`28.1 / 303 ms`) | `0` | `CHECKIN-noplan` |
 | **`41×41`** | `fa948e96c322` | **`neon_v4`** | **`e7f01c018c69`** | **`10.0`** | **`1.000`** | **`445`** (`436`) | `46` (`26`) | `1.07` | `1.13` | `8.1` | **`4.99 s`** (`11.2 / 190 ms`) | `0` | **`CHECKIN`** |
 | **`41×41`** | `fa948e96c322` | **`neon_v4`** | **`2cb27080c505`** | **`10.0`** | **`1.000`** | **`424`** (`436`) | `33` (`15`) | `0.78` | `1.75` | `8.9` | **`3.75 s`** (`8.8 / 148 ms`) | `0` | **`CHECKIN`** |
+| **`41×41`** | `fa948e96c322` | `opus_v6` | `1934e0c44cfd` | `10.0` | `1.000` | `440` (`436`) | `42` (`15`) | `1.24` | `1.89` | `9.0` | `3.59 s` (`8.1 / 152 ms`) | `0` | `CHECKIN` |
 | **`51×51`** | `70594c50463a` | `neon` *(pre-fix)* | `4014f8c1b137` | `0.0` | `0.000` | `582` (`450`) | `124` (`0`) | `N/A` | `N/A` | `8.0` | `20.54 s` (`35.2 / 1826 ms`) | `65` | `CHECKIN-noplan` |
 | **`51×51`** | `70594c50463a` | `neon` | `fedcd5faa711` | `10.0` | `1.000` | `556` (`523`) | `53` (`23`) | `1.52` | `0.53` | `7.3` | `19.16 s` (`34.4 / 1331 ms`) | `0` | `CHECKIN` |
 | **`51×51`** | `70594c50463a` | `neon_v2` | `f0aa86f08a87` | `10.0` | `1.000` | `581` (`527`) | `55` (`24`) | `0.77` | `0.26` | `8.0` | `19.71 s` (`33.9 / 1551 ms`) | `0` | `CHECKIN` |
@@ -76,7 +100,7 @@ Identical fresh `31×31` noisy local maze (`seed=202`, 3 exploration routes, `ca
 - **Micro-Dock Reachability Stress (`sub_cm_touchup_9mm`, `Δθ₀ = 0.03 rad`):** `v3` timed out at `80,001` nodes (`46.56 ms`) → `v4` `micro_dock_c` solved in **`0.06 ms` (`60` nodes, `1.87 mm`)**.
 - **48-Episode Paired CRN Stress Gauntlet (`T0–T2`, all 4 grids):** `neon_v4` **`100.0%` (`48/48`)** vs. `neon_v3` `97.9%` (`47/48`), `-40.7` mean ticks (`536.2 → 495.5`), `0` collisions, `0` `<7 cm` wall-clearance breaches.
 - **4-Maze Unseen-RGB Gauntlet, known occupancy (`rgb_gauntlet.py`, `21:101, 31:202, 41:303, 51:404`):** tests closed-loop RGB tracking, depth target localization, planning & docking on unseen mazes with ground-truth occupancy (not full SLAM) — **`4/4` `10.0/10`**, `0.55 cm` median arrival error (vs. `v3` `0.74 cm`), `1.95 s` mean think, `-106` ticks on unseen `41×41` (`692 → 586`).
-- **Dormant 360° Kidnapped-Robot Recovery (offline test; never triggered in the 23 live runs):** `0 ms` overhead on healthy ticks; recovers `+57 cm / +125°` teleport to **`0.24 cm / 0.15°` in `177 ms`**, and `180°` spin to **`0.01 cm / 0.18°` in `154 ms`**.
+- **Dormant 360° Kidnapped-Robot Recovery (offline test; never triggered in the 24 live runs):** `0 ms` overhead on healthy ticks; recovers `+57 cm / +125°` teleport to **`0.24 cm / 0.15°` in `177 ms`**, and `180°` spin to **`0.01 cm / 0.18°` in `154 ms`**.
 
 ![Failure Analysis: Attempt 1 Full-FOV Scrape Shift and Discrete Turn Lattice Reachability](assets/report_fig3_failure_analysis.png)
 

@@ -137,6 +137,86 @@ PROFILES["opus_v5"] = dict(PROFILES["neon_v4"], confirm_wiggle=True, confirm_by_
                            map_final_pos_tol=0.015,
                            spl_exit=True, spl_servo_ticks=60, spl_ref_frac=0.90)
 _WIGGLE = (int(Action.LEFT), int(Action.RIGHT), int(Action.RIGHT), int(Action.LEFT))
+# neon_v4 + lattice-hypothesis goal search (2026-12 rehearsal). Map/goal/plan are identical to
+# neon_v4. Where neon_v4 would check in on the map alone without a single goal-photo
+# measurement in the whole run (CHECKIN-noplan or a map-only CHECKIN), the robot instead tours
+# the goal hypotheses goal + 0.4 m * (i, j) (axis shifts of one and two lattice periods first,
+# then diagonals and three periods), using the normal planner. Every tick it matches the frame
+# against the four goal photos with RootSIFT (no 0.15 m guard around the mapped goal); two or
+# more agreeing matches re-target the goal there and the normal photo servo takes over. Wall
+# slots whose live evidence strongly contradicts the map are corrected on the way. With no
+# match within the tour budget it returns to the mapped goal and checks in as neon_v4 does.
+# Why lattice shifts: tracking slips by whole 0.4 m wall periods put the mapped goal one or two
+# rooms off along a corridor (rehearsal seed 303: -0.8 m in x; 51x51 run 4014f8c1b137: 0.4 m
+# in y), and the goal photos only match within ~0.3 m of the true goal, so a search in place
+# cannot see it (seed 303: 0 matches over a full turn 0.8 m away, with line of sight).
+PROFILES["opus_v6"] = dict(PROFILES["neon_v4"], photo_search=True)
+# opus_v6 + photo consensus at check-in (2026-12-09, after the neon_v4 final run ebd92e8dfadf).
+# That run checked in 4.09 cm from the goal (server) while DVO said 1.47 cm: facing the goal
+# heading, the front goal photo looks down a long corridor and DVO's along-axis estimate slid by
+# ~2.7 cm; RootSIFT on the same frame said 4.16 cm. Re-scored on the 12 earlier server runs that
+# saved their check-in frame, DVO's distance error was median 0.08 cm but max 6.0 cm, RootSIFT's
+# median 0.27 cm and max 0.40 cm. So, within cons_range of the goal:
+#  * consensus_checkin: every DVO estimate is cross-checked with RootSIFT. Agreement (<= cons_xy,
+#    cons_yaw) keeps DVO (precise); disagreement switches the measurement to RootSIFT (robust);
+#    DVO without a RootSIFT estimate steers but may not trigger a check-in while tight, and a
+#    map-only check-in (no photo this tick) is not allowed while tight either.
+#  * a stepped check-in tolerance instead of 8.5 mm then 18 mm after 16 photo ticks: 5 mm up to 60
+#    photo ticks, 7 mm up to 120 (tol_schedule), then 10 mm (servo_pos_tol). Each re-dock is a
+#    30-40 tick loop landing within ~0.5-1.5 cm (3 cm steps, 3.4 deg turns, motion noise), so a
+#    fixed 5 mm target often never lands, and an 18 mm fallback produced the 1.4-1.7 cm outliers
+#    in local A/B round 2. There is no photo-tick cap; the tolerance relaxes (to 12 mm) only once
+#    the run passes relax_ref_frac of the reference route, so SPL stays at 1.0 (the server's
+#    reference on the final is 944 ticks, matching ours; the plan is 567). No spl_exit: where the
+#    map's reference is too short (local seed 808: 1235 vs true 1419) it checked in 2-4 cm off.
+PROFILES["opus_v7"] = dict(PROFILES["opus_v6"], consensus_checkin=True, cons_range=0.10,
+                           cons_xy=0.010, cons_yaw=0.035,
+                           tol_schedule=((60, 0.005), (120, 0.007)), servo_pos_tol=0.010,
+                           tight_ticks=10 ** 6, relax_ref_frac=0.85,
+                           relaxed_pos_tol=0.012, relaxed_aim_pos_tol=0.008)
+# neon_v6 (developed as opus_v8): opus_v7 + DVO restart arbitration + millimetre fine docking
+# (2026-12-09). Final challenge attempt #3, session 30f7986ee19c: 10/10, SPL 1.0, 3.18 mm.
+#  * reseed_dvo: when DVO (started from the tracked pose) and RootSIFT disagree, DVO is run again
+#    from RootSIFT's estimate and the solution with the lower photometric RMSE is kept. On the
+#    neon_v4 final run the restarted DVO said 3.96 cm at check-in (server 4.09 cm; tracked-seed
+#    DVO 1.47 cm, a local minimum along the corridor). In local runs with ground truth, RootSIFT
+#    alone was the wrong one when they disagreed (~10 mm off), which the restart also handles.
+#  * fine_dock: with a verified estimate within fine_enter of the goal, stop re-planning and use
+#    exact macros: in-place turns do not move the robot and turn 0.06 rad +- 0.001, steps move
+#    30 mm +- 3 mm. A lateral nudge (turn k, step, turn back, step back) shifts sideways by
+#    30*sin(0.06k) ~ 1.8k mm (+-10 %); an F,B pair re-rolls the along-axis position (+-4.2 mm).
+#    Beyond fine_exit the normal docking re-approaches (to within fine_enter). Check in at
+#    <= fine_tol_schedule (one budget over all re-entries); afterwards hand back to opus_v7's
+#    logic. (fine_enter 8 mm / fine_exit 12 mm was worse locally: median 2.64 vs 2.01 mm.)
+PROFILES["neon_v6"] = dict(PROFILES["opus_v7"], reseed_dvo=True, fine_dock=True,
+                           fine_enter=0.012, fine_exit=0.025, fine_lat_tol=0.0009,
+                           fine_tol_schedule=((60, 0.0010), (120, 0.0015), (180, 0.0025), (300, 0.0040)),
+                           fine_clr=0.075, fine_calib=True, fine_calib_need=220,
+                           fine_greedy=False, fine_mid_checkin=True,
+                           relax_ref_frac=0.90, fine_hard_frac=0.95, fine_late_tol=0.003,
+                           fine_step_at=0.015, fine_retry=True)
+# fine_calib (one 360-degree in-place tour on first fine entry; the median of the 4 goal-photo
+# estimates calibrates photo 0's per-scene offset: 1.14 vs 1.64 mm median error in controlled
+# renders) is off: the 105 ticks pushed runs into the tick-budget relax (local median arrival
+# 2.35 vs 2.01 mm without it).
+# neon_v5.5 (developed as opus_v8a): neon_v6 as first run online (practice 41x41 b977e95be858:
+# 0.81 mm, 494 steps): no calibration tour, no corrective step or no-room retry, relax at 0.85
+# of the reference, fine docking only while tight, 1.0 / 1.5 / 2.5 mm stages.
+PROFILES["neon_v5.5"] = dict(PROFILES["neon_v6"], fine_calib=False, fine_step_at=None, fine_retry=False,
+                            fine_mid_checkin=False, fine_hard_frac=None, relax_ref_frac=0.85,
+                            fine_tol_schedule=((60, 0.0010), (120, 0.0015), (180, 0.0025)))
+# development names kept as aliases so the run records of 2026-12-09 still resolve
+PROFILES["opus_v8"] = PROFILES["neon_v6"]
+PROFILES["opus_v8a"] = PROFILES["neon_v5.5"]
+_FINE_VERIFIED = ("dvo+sift", "dvo@sift", "dvo-kept")
+TOUR_SHIFTS = ((1, 0), (-1, 0), (0, 1), (0, -1), (2, 0), (-2, 0), (0, 2), (0, -2),
+               (1, 1), (1, -1), (-1, 1), (-1, -1), (3, 0), (-3, 0), (0, 3), (0, -3))
+TOUR_BUDGET = 700           # ticks the whole tour may take before giving up
+TOUR_PASS_RADIUS = 0.10     # a hypothesis counts as visited once the robot is this close
+SEARCH_MAX_RANGE = 0.8      # accept goal-photo matches up to this distance from the robot
+SEARCH_RADIUS = 1.5         # live wall evidence: wall slots within this distance
+SEARCH_MIN_INLIERS = 50     # summed RootSIFT inliers of the agreeing matches
+SEARCH_WALL_VOTES = 20      # live hits (or misses) needed to flip a wall slot during a tour
 DEFAULT_PROFILE = "v1"
 REJOIN_AHEAD = 30           # local repair: rejoin the current plan this many actions ahead
 REJOIN_NODES = 40_000       # node budget of a local repair (~0.05-0.3 s); else full replan
@@ -182,7 +262,8 @@ def _sha256(path: Path) -> str:
 
 def build_key(data_dir: Path, size: int | None, passes: int, clean: bool) -> dict:
     """What a cached map depends on: build parameters + hashes of the downloaded inputs."""
-    return {"version": 1, "size": "auto" if size is None else int(size), "passes": int(passes),
+    # version 2: leave-one-out slip cuts in build_map.build (2026-12-09); older maps rebuild
+    return {"version": 2, "size": "auto" if size is None else int(size), "passes": int(passes),
             "clean": bool(clean), "data": BM.data_hashes(data_dir)}
 
 
@@ -377,10 +458,26 @@ class GridNavAgent(Agent):
     def reset(self):
         self.tr = T.Tracker(self.m["start"], cov=np.diag([0.01**2, 0.01**2, 0.02**2]))
         self.goal = np.array(self.m["goal"], dtype=float)
+        # Photo measurements are only trusted near this anchor: the mission goal, or the goal
+        # re-targeted by a no-photo search (photo_search).
+        self.goal_anchor = self.goal.copy()
         self.goal_meas = []
         self._gk_mean = None
         self._gk_var = None
         self._gk_n = 0
+        self._gk_prior_xy = None    # Kalman prior std override (after a search re-target)
+        self.search_state = None    # photo_search: None -> "tour" -> "done"
+        self.search_t0 = 0
+        self.search_meas = []       # (gx, gy, g_yaw, inliers) goal-photo matches during the tour
+        self.search_votes = {}      # (r, c) -> (hits, misses) live wall evidence during the tour
+        self.search_flipped = {}    # (r, c) -> new occ value, slots corrected during the tour
+        self.search_result = None
+        self.tour = []              # [x, y, yaw, (i, j)] goal hypotheses
+        self.tour_i = None          # index of the hypothesis being visited
+        self.tour_done = set()      # visited (or skipped) hypothesis indices
+        self.tour_retried = False
+        self.tour_log = []          # [(i, j), outcome] per visited hypothesis
+        self.tour_unreach = []      # hypotheses the planner could not reach (retried once)
         self.direct = None
         self.plan_actions = list(self.m["actions"])
         self.plan_poses = [np.array(p) for p in self.m["poses"]]
@@ -395,6 +492,11 @@ class GridNavAgent(Agent):
         self.confirming = False
         self.confirm_t0 = 0         # tick the confirm window opened (confirm_by_ticks)
         self.wiggle_n = 0           # confirm_wiggle moves taken (opus_v5)
+        self.fine = None            # neon_v6 fine-docking state
+        self.fine_done = False
+        self.fine_spent = 0         # fine-docking ticks over all entries (one budget per run)
+        self.fine_bias = None       # photo-0 offset (right, fwd) from the 4-photo calibration
+        self.fine_calib = None      # calibration tour state
         self.servo_ticks = 0        # ticks since the first goal-photo measurement
         self.blind_streak = 0       # consecutive ticks with nose against a wall (len(q) < 15)
         self.rej_streak = 0         # consecutive rejected/high-RMS localization ticks (dormant recovery)
@@ -428,11 +530,14 @@ class GridNavAgent(Agent):
         self.target_feats = [extract_features(v, K_CAM, 0.14) for v in views] if views else None
         self.target_views = views
         self.target_scans = [O.extract(v) for v in views] if views else None
+        # goal-photo depth observations (bearing, range, sigma) for re-scoring goal hypotheses
+        self._tgt_obs = (TG._observations([O.extract(v, O.TARGET_TOP_K, O.TARGET_BOT_K) for v in views])
+                         if views else None)
         self._dvo_tick_count = 0
 
     # -- direct goal-photo matching (map independent)
 
-    def _goal_relative_dvo(self, img, sc_live=None):
+    def _goal_relative_dvo(self, img, sc_live=None, seed_rel=None):
         """Fast Direct SE(2) Photometric Goal Servoing (~4 ms/tick, <3 mm precision).
 
         Warps the live RGB frame (whose exact 0.092 m wall-depth scan is already computed)
@@ -450,6 +555,8 @@ class GridNavAgent(Agent):
         r0 = dx * s0 - dy * c0
         f0 = dx * c0 + dy * s0
         dy0 = wrap(th - gth)
+        if seed_rel is not None:            # neon_v6: restart from another estimate (e.g. RootSIFT)
+            r0, f0, dy0 = float(seed_rel[0]), float(seed_rel[1]), float(seed_rel[2])
 
         # Pick the target view v whose orientation (v * pi/2) is closest to current relative yaw
         best_v = min(range(4), key=lambda v: abs(wrap(dy0 - v * math.pi / 2)))
@@ -495,7 +602,46 @@ class GridNavAgent(Agent):
         if self.cfg.get("use_dvo_servo") and self.goal_meas and img is not None:
             d_dvo = self._goal_relative_dvo(img, sc_live=getattr(self, "_last_scan", None))
             if d_dvo is not None:
+                if self.cfg.get("consensus_checkin"):
+                    return self._consensus(img, d_dvo)
                 return d_dvo
+        return self._goal_relative_sift(img)
+
+    def _consensus(self, img, d_dvo):
+        """opus_v7: near the goal, cross-check DVO with RootSIFT (see PROFILES["opus_v7"])."""
+        rel = d_dvo["rel"]
+        if math.hypot(float(rel[0]), float(rel[1])) > self.cfg["cons_range"]:
+            return d_dvo
+        s = self._goal_relative_sift(img)
+        if s is None:
+            d_dvo["src"] = "dvo-unverified"
+            return d_dvo
+        dxy = math.hypot(float(rel[0] - s["rel"][0]), float(rel[1] - s["rel"][1]))
+        dyaw = abs(wrap(float(rel[2] - s["rel"][2])))
+        if dxy <= self.cfg["cons_xy"] and dyaw <= self.cfg["cons_yaw"]:
+            d_dvo["src"] = "dvo+sift"
+            d_dvo["cons_cm"] = round(100 * dxy, 2)
+            return d_dvo
+        if self.cfg.get("reseed_dvo"):
+            d2 = self._goal_relative_dvo(img, sc_live=getattr(self, "_last_scan", None), seed_rel=s["rel"])
+            if d2 is not None and d2["rmse"] < d_dvo["rmse"]:
+                r2 = d2["rel"]
+                agree2 = (math.hypot(float(r2[0] - s["rel"][0]), float(r2[1] - s["rel"][1])) <= self.cfg["cons_xy"]
+                          and abs(wrap(float(r2[2] - s["rel"][2]))) <= self.cfg["cons_yaw"])
+                d2["src"] = "dvo@sift" if agree2 else "dvo-reseed"
+                d2["cons_cm"] = round(100 * dxy, 2)
+                return d2
+            d_dvo["src"] = "dvo-kept"           # restart did not fit better: RootSIFT was the outlier
+            d_dvo["cons_cm"] = round(100 * dxy, 2)
+            return d_dvo
+        s["src"] = "sift"
+        s["cons_cm"] = round(100 * dxy, 2)
+        return s
+
+    def _goal_relative_sift(self, img):
+        """RootSIFT camera pose relative to the goal, agreeing views combined."""
+        if not self.target_feats:
+            return None
         from wall_localization import estimate_pose, extract_features
         f = extract_features(img, K_CAM, 0.092)
         res = []
@@ -542,7 +688,7 @@ class GridNavAgent(Agent):
 
         if self.cfg.get("use_kalman_servo"):
             # Guard against gross mismatches far from the mapped goal
-            if math.hypot(float(gxy[0]) - self.m["goal"][0], float(gxy[1]) - self.m["goal"][1]) >= 0.15:
+            if math.hypot(float(gxy[0]) - self.goal_anchor[0], float(gxy[1]) - self.goal_anchor[1]) >= 0.15:
                 return
             d_rel = math.hypot(float(rel[0]), float(rel[1]))
             if d.get("dvo"):
@@ -560,6 +706,8 @@ class GridNavAgent(Agent):
             if self._gk_mean is None:
                 vis_ok = bool((self.m.get("visual_target") or {}).get("refined"))
                 p_xy = 0.030 if vis_ok else 0.060
+                if self._gk_prior_xy is not None:
+                    p_xy = self._gk_prior_xy
                 self._gk_mean = self.goal.copy()
                 self._gk_var = np.array([p_xy * p_xy, p_xy * p_xy, 0.060 * 0.060], dtype=float)
             else:
@@ -580,7 +728,7 @@ class GridNavAgent(Agent):
             self._gk_n += 1
             self.goal_meas.append((float(gxy[0]), float(gxy[1]), float(tg)))
             self.goal_meas = self.goal_meas[-7:]
-            if math.hypot(new[0] - self.m["goal"][0], new[1] - self.m["goal"][1]) < 0.15:
+            if math.hypot(new[0] - self.goal_anchor[0], new[1] - self.goal_anchor[1]) < 0.15:
                 self.goal = new.copy()
                 # Smart replan hysteresis: only invalidate the active plan if its endpoint no
                 # longer lands near the filtered goal (eliminates mid-docking replan churn!).
@@ -602,7 +750,7 @@ class GridNavAgent(Agent):
         new = np.array([np.median(G_[:, 0]), np.median(G_[:, 1]),
                         math.atan2(np.median(np.sin(G_[:, 2])), np.median(np.cos(G_[:, 2])))])
         # trust the photos only near the mapped goal (guards against mismatches)
-        if math.hypot(new[0] - self.m["goal"][0], new[1] - self.m["goal"][1]) < 0.15:
+        if math.hypot(new[0] - self.goal_anchor[0], new[1] - self.goal_anchor[1]) < 0.15:
             moved = math.hypot(new[0] - self.goal[0], new[1] - self.goal[1])
             self.goal = new
             if moved > (0.015 if self.cfg.get("use_dvo_servo") else 0.01):
@@ -617,10 +765,20 @@ class GridNavAgent(Agent):
 
     def _relaxed(self):
         tight = self.cfg.get("tight_ticks")
-        return tight is not None and self.servo_ticks > tight
+        if tight is None:
+            return False
+        if self.servo_ticks > tight:
+            return True
+        frac = self.cfg.get("relax_ref_frac")      # opus_v7: relax before SPL drops below 1.0
+        return bool(frac and self.ref_ticks and self.ticks > frac * self.ref_ticks)
 
     def _servo_pos_tol(self):
-        return self.cfg["relaxed_pos_tol"] if self._relaxed() else self.cfg["servo_pos_tol"]
+        if self._relaxed():
+            return self.cfg["relaxed_pos_tol"]
+        for upto, tol in self.cfg.get("tol_schedule") or ():
+            if self.servo_ticks <= upto:         # opus_v7: stepped tolerance while tight
+                return tol
+        return self.cfg["servo_pos_tol"]
 
     def _aim_pos_tol(self):
         return self.cfg["relaxed_aim_pos_tol"] if self._relaxed() else self.cfg["aim_pos_tol"]
@@ -1166,6 +1324,279 @@ class GridNavAgent(Agent):
             return True
         return False
 
+    # -- no-photo arrival search (photo_search, opus_v6)
+
+    def _goal_from_rel(self, rel):
+        """Map-frame goal (x, y, yaw) from a camera pose relative to the goal (right, fwd, yaw)."""
+        x, y, th = self.tr.pose
+        tg = wrap(th - rel[2])
+        fwd = np.array([math.cos(tg), math.sin(tg)])
+        right = np.array([math.sin(tg), -math.cos(tg)])
+        gxy = np.array([x, y]) - rel[0] * right - rel[1] * fwd
+        return float(gxy[0]), float(gxy[1]), float(tg)
+
+    def _search_wanted(self) -> bool:
+        """About to check in on the map alone without one goal-photo measurement in the run."""
+        return bool(self.cfg.get("photo_search") and self.search_state is None and self.target_feats
+                    and self._gk_n == 0 and not self.goal_meas and self.servo_ticks == 0
+                    and self.ticks + 200 < self.max_ticks)
+
+    def _search_begin(self):
+        """Start the lattice-hypothesis tour around the mapped goal."""
+        g = np.asarray(self.m["goal"], dtype=float)
+        R, C = self.occ.shape
+        lo_x, hi_x = 0.15, G.CELL * (C - 1) - 0.15
+        lo_y, hi_y = 0.15, G.CELL * (R - 1) - 0.15
+        self.tour = []
+        for i, j in TOUR_SHIFTS:
+            x, y = float(g[0] + G.ROOM * i), float(g[1] + G.ROOM * j)
+            if lo_x < x < hi_x and lo_y < y < hi_y:
+                self.tour.append([x, y, float(g[2]), (i, j)])
+        self.search_state = "tour"
+        self.confirming = False             # tight docking tolerances would slow every hop
+        self.search_t0 = self.ticks
+        self.search_meas = []
+        self.search_votes = {}
+        self.search_flipped = {}
+        self.tour_i = None
+        self.tour_done = set()
+        self.tour_retried = False
+        self.tour_geo = {}
+        self.tour_log = []
+        self.tour_unreach = []
+        self.say(f"tick {self.ticks}: map-arrived without any goal-photo match; touring "
+                 f"{len(self.tour)} lattice-shifted goal hypotheses")
+        self._tour_next("start")
+
+    def _tour_next(self, why: str):
+        """Mark the current hypothesis with `why` and steer to the next one (or end the tour).
+
+        Next = the unvisited hypothesis minimizing (distance from the robot + 0.5 x its shift
+        from the mapped goal), so a run of collinear shifts (e.g. -1 then -2 periods along a
+        corridor) is visited in order. The robot only has to pass through a hypothesis (the
+        four goal photos cover all headings), so its heading target is the bearing to it."""
+        if self.tour_i is not None and 0 <= self.tour_i < len(self.tour):
+            ij = self.tour[self.tour_i][3]
+            self.tour_log.append([list(ij), why])
+            self.tour_done.add(self.tour_i)
+            if why == "unreachable":
+                self.tour_unreach.append(self.tour_i)
+        x0, y0 = float(self.tr.pose[0]), float(self.tr.pose[1])
+        left = [k for k in range(len(self.tour)) if k not in self.tour_done]
+        if not left and self.tour_unreach and self.search_flipped and not self.tour_retried:
+            # walls were corrected since: give the unreachable hypotheses one more try
+            self.tour_retried = True
+            for k in self.tour_unreach:
+                self.tour_done.discard(k)
+            self.tour_unreach = []
+            left = [k for k in range(len(self.tour)) if k not in self.tour_done]
+        if not left:
+            self.tour_i = None
+            self._tour_end("exhausted")
+            return
+        self._tour_choose(left)
+
+    def _tour_choose(self, left):
+        """Steer to the best of the hypotheses `left`: lowest goal-photo depth-match cost on the
+        live-corrected map, plus small terms for the distance from the robot and the shift."""
+        x0, y0 = float(self.tr.pose[0]), float(self.tr.pose[1])
+        g0 = np.asarray(self.m["goal"], dtype=float)
+        geo = self._hypothesis_costs(left, float(g0[2]))
+        self.tour_geo = {repr(list(self.tour[k][3])): round(geo[k], 2) for k in left}
+
+        def cost(k):
+            x, y = self.tour[k][0], self.tour[k][1]
+            return geo[k] + 0.3 * math.hypot(x - x0, y - y0) + 0.2 * math.hypot(x - g0[0], y - g0[1])
+
+        best = min(left, key=cost)
+        if best == self.tour_i:
+            return
+        self.tour_i = best
+        x, y, _, _ = self.tour[self.tour_i]
+        yaw = math.atan2(y - y0, x - x0) if math.hypot(x - x0, y - y0) > 0.05 else float(self.tr.pose[2])
+        self.goal = np.array([x, y, yaw], dtype=float)
+        self.goal_anchor = self.goal.copy()
+        self.plan_actions = []
+
+    def _hypothesis_costs(self, ks, yaw0: float) -> dict:
+        """Goal-photo depth-match cost of each hypothesis on the current (live-corrected) map:
+        the offline goal match, redone without the phantom walls the tour has removed."""
+        if self._tgt_obs is None:
+            return {k: 0.0 for k in ks}
+        if self._wall_boxes is None:
+            self._wall_boxes = G.wall_boxes(self.occ)
+        bear, rng, sig = self._tgt_obs
+        yaws = yaw0 + np.linspace(-0.12, 0.12, 9)
+        out = {}
+        for k in ks:
+            prof = TG.range_profile(self._wall_boxes, self.tour[k][0], self.tour[k][1], nb=1440, max_range=3.2)
+            out[k] = float(TG.score_profile(prof, bear, rng, sig, yaws).min())
+        return out
+
+    def _tour_end(self, why: str):
+        """No hypothesis matched: return to the mapped goal and finish as neon_v4 would."""
+        self.search_state = "done"
+        self.goal = np.asarray(self.m["goal"], dtype=float).copy()
+        self.goal_anchor = self.goal.copy()
+        self.plan_actions = []
+        self.search_result = {"found": False, "why": why, "meas": len(self.search_meas),
+                              "ticks": self.ticks - self.search_t0, "visited": self.tour_log,
+                              "walls_flipped": [[r, c, v] for (r, c), v in self.search_flipped.items()]}
+        self.say(f"tick {self.ticks}: goal tour {why} without a photo match "
+                 f"({len(self.search_meas)} single matches); returning to the mapped goal")
+
+    def _apply_wall_votes(self) -> bool:
+        """Flip wall slots whose live evidence strongly contradicts the map (each slot once)."""
+        R, C = self.occ.shape
+        changed = False
+        for (r, col), (vh, vm) in self.search_votes.items():
+            if (r, col) in self.search_flipped or not (0 < r < R - 1 and 0 < col < C - 1):
+                continue
+            if self.occ[r, col] > 0.5 and vm >= SEARCH_WALL_VOTES and vm > 3 * vh:
+                self.occ[r, col] = 0.0
+            elif self.occ[r, col] <= 0.5 and vh >= SEARCH_WALL_VOTES and vh > 3 * vm:
+                self.occ[r, col] = 1.0
+            else:
+                continue
+            self.search_flipped[(r, col)] = float(self.occ[r, col])
+            changed = True
+            self.say(f"tick {self.ticks}: live evidence {'opened' if self.occ[r, col] < 0.5 else 'closed'} "
+                     f"wall slot {(r, col)} (hits={vh}, misses={vm})")
+        if changed:
+            self._map_changed()
+        return changed
+
+    def _tour_tick(self, img, rec):
+        """Per-tick work of the tour: goal-photo matching anywhere, live wall correction."""
+        d = self._goal_relative(img) if img is not None else None
+        if d is not None and math.hypot(float(d["rel"][0]), float(d["rel"][1])) <= SEARCH_MAX_RANGE:
+            gx, gy, gth = self._goal_from_rel(d["rel"])
+            self.search_meas.append((gx, gy, gth, int(d["inliers"])))
+            rec["search_meas"] = [round(gx, 3), round(gy, 3), round(gth, 3), int(d["inliers"])]
+        self._search_wall_votes(getattr(self, "_last_scan", None))
+        if self._apply_wall_votes() and self.tour_i is not None:
+            # the map changed: re-rank the remaining hypotheses (may switch the current one)
+            self._tour_choose([k for k in range(len(self.tour)) if k not in self.tour_done])
+        cl = self._search_cluster()
+        if cl is not None:
+            self._search_retarget(cl)
+        elif self.ticks - self.search_t0 > TOUR_BUDGET:
+            self._tour_end("budget")
+
+    def _search_wall_votes(self, sc):
+        """Accumulate live hits/misses for every wall slot within SEARCH_RADIUS (same test as
+        _verify_walls, applied to all slots around the robot, not only unverified ones)."""
+        if sc is None:
+            return
+        x, y, th = self.tr.pose
+        m = np.isfinite(sc.depth) & (sc.weight > 0) & (sc.depth < SEARCH_RADIUS + 0.35)
+        if m.sum() < 20:
+            return
+        d = sc.depth[m]
+        a = G.SLOPE[m]
+        c, s = math.cos(th), math.sin(th)
+        dx = c - a * s
+        dy = s + a * c
+        px = x + d * dx
+        py = y + d * dy
+        R, C = self.occ.shape
+        r_lo, r_hi = max(1, int((y - SEARCH_RADIUS) / G.CELL)), min(R - 2, int((y + SEARCH_RADIUS) / G.CELL) + 1)
+        c_lo, c_hi = max(1, int((x - SEARCH_RADIUS) / G.CELL)), min(C - 2, int((x + SEARCH_RADIUS) / G.CELL) + 1)
+        for r in range(r_lo, r_hi + 1):
+            for col in range(c_lo, c_hi + 1):
+                if (r % 2) == (col % 2):
+                    continue                    # room centre or pillar, not a wall slot
+                wx, wy = G.CELL * col, G.CELL * r
+                if math.hypot(wx - x, wy - y) > SEARCH_RADIUS:
+                    continue
+                if r % 2 == 0:
+                    hits = int(((np.abs(py - wy) < 0.032) & (np.abs(px - wx) < 0.08)).sum())
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        t = (wy - y) / dy
+                    cross = np.isfinite(t) & (t > 0.05) & (t < d - 0.06)
+                    misses = int((np.abs(x + t[cross] * dx[cross] - wx) < 0.07).sum())
+                else:
+                    hits = int(((np.abs(px - wx) < 0.032) & (np.abs(py - wy) < 0.08)).sum())
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        t = (wx - x) / dx
+                    cross = np.isfinite(t) & (t > 0.05) & (t < d - 0.06)
+                    misses = int((np.abs(y + t[cross] * dy[cross] - wy) < 0.07).sum())
+                if hits or misses:
+                    vh, vm = self.search_votes.get((r, col), (0, 0))
+                    self.search_votes[(r, col)] = (vh + hits, vm + misses)
+
+    def _search_cluster(self):
+        """Best agreeing group of goal-photo matches: (x, y, yaw, inliers, n) or None."""
+        ms = self.search_meas
+        if len(ms) < 2:
+            return None
+
+        def agree(a, b):
+            return math.hypot(a[0] - b[0], a[1] - b[1]) < 0.06 and abs(wrap(a[2] - b[2])) < 0.12
+
+        best = max(ms, key=lambda a: sum(b[3] for b in ms if agree(a, b)))
+        sup = [b for b in ms if agree(best, b)]
+        inl = sum(b[3] for b in sup)
+        if len(sup) < 2 or inl < SEARCH_MIN_INLIERS:
+            return None
+        w = np.array([b[3] for b in sup], dtype=float)
+        gx = float(np.average([b[0] for b in sup], weights=w))
+        gy = float(np.average([b[1] for b in sup], weights=w))
+        gth = float(math.atan2(np.average([math.sin(b[2]) for b in sup], weights=w),
+                               np.average([math.cos(b[2]) for b in sup], weights=w)))
+        return gx, gy, gth, int(inl), len(sup)
+
+    def _map_changed(self):
+        self.occ_version += 1
+        self._geo_cache.clear()
+        self._wall_boxes = None
+        self.clear = PL.Clearance(self.occ)
+        self.field = T.MapField(self.occ)
+        self.plan_actions = []
+
+    def _tour_plan(self, rec):
+        """Plan to the current tour hypothesis (skipping up to two unreachable ones this tick)
+        and return the first action; a turn if nothing could be planned yet."""
+        for _ in range(3):
+            if self.search_state != "tour":
+                break
+            if self._replan():
+                rec["replan"] = len(self.plan_actions)
+                a = self._follow()
+                if a is None:
+                    a = self.plan_actions[0]
+                    self.k = 1
+                return a
+            self._tour_next("unreachable")
+        return int(Action.LEFT)
+
+    def _search_retarget(self, cl):
+        """A tour match: make the matched pose the goal and hand over to the normal servo."""
+        gx, gy, gth, inl, n = cl
+        g0 = np.asarray(self.m["goal"], dtype=float)
+        shift = math.hypot(gx - g0[0], gy - g0[1])
+        self.search_state = "done"
+        self.goal = np.array([gx, gy, gth], dtype=float)
+        self.goal_anchor = self.goal.copy()
+        self.goal_meas = []
+        self._gk_mean = None
+        self._gk_var = None
+        self._gk_n = 0
+        self._gk_prior_xy = 0.05            # a search fix is coarser than an offline-refined goal
+        self.servo_ticks = 0
+        self.confirm_used = 0
+        self.confirming = False
+        self.plan_actions = []
+        ij = list(self.tour[self.tour_i][3]) if self.tour_i is not None else None
+        self.search_result = {"found": True, "meas": len(self.search_meas), "support": n, "inliers": inl,
+                              "shift_cm": round(100 * shift, 1),
+                              "goal": [round(gx, 4), round(gy, 4), round(gth, 4)],
+                              "while_heading_to": ij, "visited": self.tour_log,
+                              "walls_flipped": [[r, c, v] for (r, c), v in self.search_flipped.items()],
+                              "ticks": self.ticks - self.search_t0}
+        self.say(f"tick {self.ticks}: goal tour matched the goal photos {100 * shift:.1f} cm from the "
+                 f"mapped goal ({n} matches, {inl} inliers); re-targeting")
+
     def _follow(self):
         pose = self.tr.pose
         best = None
@@ -1191,6 +1622,171 @@ class GridNavAgent(Agent):
         self.wiggle_n += 1
         return a
 
+    def _fine_macro_ok(self, moves) -> bool:
+        """Every pose of a macro keeps fine_clr from the walls (tracked pose, nominal motion)."""
+        p = self.tr.pose.copy()
+        for a in moves:
+            p = T.predict(p, int(a), 1)
+            if self.clear.at(float(p[0]), float(p[1])) < self.cfg["fine_clr"]:
+                return False
+        return True
+
+    def _fine_dock(self, rec):
+        """neon_v6 millimetre docking (see PROFILES["neon_v6"]). Returns an action, "CHECKIN",
+        or None to leave the tick to the normal logic."""
+        f = self.fine
+        cal = self.fine_calib
+        if f is not None and cal is not None and "bias" not in cal:
+            cal["n"] = self.ticks - cal["t0"]            # in-place turns done so far
+            v = cal["marks"].get(cal["n"])
+            if v is not None and self.direct is not None and self.direct.get("dvo"):
+                cal["meas"][v] = [float(self.direct["rel"][0]), float(self.direct["rel"][1])]
+            if not f["queue"]:
+                M = np.array(list(cal["meas"].values()))
+                if len(M) >= 3:
+                    med = np.median(M, axis=0)
+                    self.fine_bias = np.array(cal["meas"][0]) - med
+                cal["bias"] = None if self.fine_bias is None else [round(1000 * float(b), 2) for b in self.fine_bias]
+                cal["views"] = sorted(cal["meas"])
+                rec["fine_calib"] = {"bias_mm": cal["bias"], "views": cal["views"]}
+        if f is not None and f["queue"]:
+            calibrating = cal is not None and "bias" not in cal
+            d = self.direct
+            if (not calibrating and self.cfg.get("fine_mid_checkin") and d is not None
+                    and d.get("src") in _FINE_VERIFIED and abs(float(d["rel"][2])) <= self.cfg["servo_yaw_tol"]):
+                rel = np.array(d["rel"], dtype=float)
+                if self.fine_bias is not None:
+                    rel[:2] = rel[:2] - self.fine_bias
+                spent = self.fine_spent + self.ticks - f["t0"] - self._calib_ticks()
+                tol = next((t for upto, t in self.cfg["fine_tol_schedule"] if spent <= upto), None)
+                if tol is not None and math.hypot(float(rel[0]), float(rel[1])) <= tol:
+                    rec["fine"] = "checkin-mid"     # passing through the goal: take it
+                    rec["fine_tol_mm"] = round(1000 * tol, 2)
+                    return "CHECKIN"
+            rec["fine"] = "calib" if calibrating else "macro"
+            return f["queue"].pop(0)
+        d = self.direct
+        ok = d is not None and d.get("src") in _FINE_VERIFIED
+        if f is None:
+            if self.fine_done or not ok:
+                return None
+            rel = d["rel"]
+            if (math.hypot(float(rel[0]), float(rel[1])) > self.cfg["fine_enter"]
+                    or abs(float(rel[2])) > self.cfg["servo_yaw_tol"]):
+                return None
+            f = self.fine = {"t0": self.ticks, "macros": 0, "queue": []}
+            room = (self.cfg["relax_ref_frac"] * self.ref_ticks - self.ticks) if self.ref_ticks else 0
+            if self.cfg.get("fine_calib") and self.fine_calib is None and room >= self.cfg.get("fine_calib_need", 0):
+                L_ = int(Action.LEFT)
+                self.fine_calib = {"t0": self.ticks, "meas": {0: [float(rel[0]), float(rel[1])]},
+                                   "marks": {26: 1, 52: 2, 78: 3}, "n": 0, "total": 105}
+                f["queue"] = [L_] * 104
+                rec["fine"] = "calib-start"
+                return L_
+        spent = self.fine_spent + self.ticks - f["t0"] - self._calib_ticks()
+        tol = next((t for upto, t in self.cfg["fine_tol_schedule"] if spent <= upto), None)
+        if tol is not None and self._relaxed():
+            tol = max(tol, self.cfg.get("fine_late_tol", 0.003))   # past the relax point: wrap up
+        if tol is None:                         # fine budget spent: back to the normal logic
+            self._fine_leave(done=True)
+            return None
+        F_, B_ = int(Action.FORWARD), int(Action.BACKWARD)
+        L_, R_ = int(Action.LEFT), int(Action.RIGHT)
+        if not ok:                              # no verified estimate here: re-roll the position
+            cands = [[F_, B_], [B_, F_]]
+            rec["fine"] = "reroll-unverified"
+        else:
+            rel = np.array(d["rel"], dtype=float)
+            if self.fine_bias is not None and abs(float(rel[2])) < 0.3:
+                rel[:2] = rel[:2] - self.fine_bias        # calibrated photo-0 estimate
+                rec["fine_corr"] = [round(1000 * float(rel[0]), 2), round(1000 * float(rel[1]), 2)]
+            dist = math.hypot(float(rel[0]), float(rel[1]))
+            if dist > self.cfg["fine_exit"] or abs(float(rel[2])) > self.cfg["servo_yaw_tol"]:
+                self._fine_leave(done=False)    # drifted out: normal docking brings it back
+                return None
+            rec["fine_tol_mm"] = round(1000 * tol, 2)
+            if dist <= tol:
+                rec["fine"] = "checkin"
+                return "CHECKIN"
+            psi = float(rel[2])
+            along = -float(rel[0]) * math.sin(psi) + float(rel[1]) * math.cos(psi)   # + = ahead
+            lat = -float(rel[0]) * math.cos(psi) - float(rel[1]) * math.sin(psi)     # + = left
+            rec["fine_err_mm"] = [round(1000 * along, 2), round(1000 * lat, 2)]
+            if self.cfg.get("fine_greedy"):
+                mv, pred = self._fine_greedy(rel)
+                if mv is not None:
+                    f["queue"] = list(mv[1:])
+                    f["macros"] += 1
+                    rec["fine"] = "greedy"
+                    rec["fine_plan"] = ["".join("FBLR"[[1, 2, 4, 8].index(a)] for a in mv), round(1000 * pred, 2)]
+                    return mv[0]
+                self._fine_leave(done=True)
+                rec["fine"] = "no-room"
+                return None
+            if self.cfg.get("fine_step_at") and abs(along) >= self.cfg["fine_step_at"]:
+                cands = [[B_]] if along > 0 else [[F_]]     # one step back toward the goal
+                rec["fine"] = "step"
+            elif abs(lat) > self.cfg["fine_lat_tol"]:
+                k = max(1, min(4, int(round(abs(lat) / (PL.STEP * math.sin(PL.TURN))))))
+                if lat > 0:                     # left of the goal: shift right
+                    cands = [[R_] * k + [F_] + [L_] * k + [B_], [L_] * k + [B_] + [R_] * k + [F_]]
+                else:                           # right of the goal: shift left
+                    cands = [[L_] * k + [F_] + [R_] * k + [B_], [R_] * k + [B_] + [L_] * k + [F_]]
+                rec["fine"] = f"nudge{k}"
+            else:
+                cands = [[F_, B_], [B_, F_]]
+                rec["fine"] = "reroll"
+        for mv in cands:
+            if self._fine_macro_ok(mv):
+                f["queue"] = list(mv[1:])
+                f["macros"] += 1
+                return mv[0]
+        self._fine_leave(done=not self.cfg.get("fine_retry"))   # no safe macro here
+        rec["fine"] = "no-room"
+        return None
+
+    def _fine_greedy(self, rel):
+        """neon_v6: the macro whose nominal end is closest to the goal, plus 3 mm of noise per
+        step, among single steps, turn-step-turn arcs, nudges and re-rolls (all return the
+        heading). The pose is expressed in the goal frame (x forward, y left)."""
+        F_, B_ = int(Action.FORWARD), int(Action.BACKWARD)
+        L_, R_ = int(Action.LEFT), int(Action.RIGHT)
+        start = np.array([float(rel[1]), -float(rel[0]), float(rel[2])])
+        cands = [[F_], [B_], [F_, B_], [B_, F_]]
+        for k in range(1, 5):
+            for t1, t2 in ((L_, R_), (R_, L_)):
+                for s1 in (F_, B_):
+                    s2 = B_ if s1 == F_ else F_
+                    cands.append([t1] * k + [s1] + [t2] * k)              # arc: step at a turned heading
+                    cands.append([t1] * k + [s1] + [t2] * k + [s2])       # nudge: arc and step back
+        best, best_cost, best_pred = None, None, None
+        for mv in cands:
+            p = start.copy()
+            for a in mv:
+                p = T.predict(p, a, 1)
+            steps = sum(1 for a in mv if a in (F_, B_))
+            pred = math.hypot(float(p[0]), float(p[1]))
+            cost = pred * pred + steps * 0.003 ** 2 + 1e-7 * len(mv)
+            if best_cost is not None and cost >= best_cost:
+                continue
+            if not self._fine_macro_ok(mv):
+                continue
+            best, best_cost, best_pred = mv, cost, pred
+        return best, best_pred
+
+    def _calib_ticks(self) -> int:
+        cal = self.fine_calib
+        if cal is None or self.fine is None or cal["t0"] < self.fine["t0"]:
+            return 0
+        return min(cal["total"], self.ticks - cal["t0"])
+
+    def _fine_leave(self, done: bool):
+        if self.fine is not None:
+            self.fine_spent += self.ticks - self.fine["t0"] - self._calib_ticks()
+        self.fine = None
+        self.fine_done = self.fine_done or done
+        self.plan_actions = []
+
     def act(self, obs):
         pose_pre, cov_pre = self.tr.pose.copy(), self.tr.cov.copy()
         if self.last is not None:
@@ -1214,10 +1810,13 @@ class GridNavAgent(Agent):
                 return Action.BACKWARD, 1
         else:
             self.blind_streak = 0
+        tour_rec = {}
+        if self.search_state == "tour":
+            self._tour_tick(obs.image, tour_rec)    # may re-target (-> "done") or end the tour
         pose = self.tr.pose
         dg = math.hypot(pose[0] - self.goal[0], pose[1] - self.goal[1])
         self.direct = None
-        if not self.first_obs and dg < SERVO_RANGE:
+        if not self.first_obs and dg < SERVO_RANGE and self.search_state != "tour":
             self._servo_update(obs.image)
             dg = math.hypot(pose[0] - self.goal[0], pose[1] - self.goal[1])
         dyaw = abs(wrap(pose[2] - self.goal[2]))
@@ -1225,6 +1824,11 @@ class GridNavAgent(Agent):
             self.servo_ticks += 1
             if self.servo_ticks == self.cfg.get("tight_ticks", -1) + 1:
                 self.plan_actions = []          # relaxed: replan with the looser aim
+        if self.cfg.get("relax_ref_frac"):
+            now_relaxed = self._relaxed()
+            if now_relaxed and not getattr(self, "_was_relaxed", False):
+                self.plan_actions = []          # relaxed by the tick budget: replan likewise
+            self._was_relaxed = now_relaxed
         servo_pos_tol = self._servo_pos_tol()
         rec = {"tick": self.ticks, "pose": [round(float(v), 4) for v in pose], "dg": round(dg, 4),
                "dyaw": round(dyaw, 4), "goal": [round(float(v), 4) for v in self.goal],
@@ -1232,16 +1836,38 @@ class GridNavAgent(Agent):
                        for k, v in loc.items() if k in ("n", "rms", "rejected", "skipped")}}
         if self._relaxed():
             rec["relaxed"] = True
+        if tour_rec:
+            rec.update(tour_rec)
+        if self.search_state == "tour" and self.tour_i is not None:
+            rec["tour"] = list(self.tour[self.tour_i][3])
         if self.direct is not None:
             rec["direct"] = [round(float(v), 4) for v in self.direct["rel"]] + [self.direct["inliers"]]
+            if "src" in self.direct:
+                rec["dsrc"] = self.direct["src"]
+                if "cons_cm" in self.direct:
+                    rec["cons_cm"] = self.direct["cons_cm"]
+        cons_gate = bool(self.cfg.get("consensus_checkin")) and not self._relaxed()
         arrived = dg <= GOAL_POS_TOL and dyaw <= GOAL_YAW_TOL
+        if self.search_state == "tour" and dg <= TOUR_PASS_RADIUS:
+            # passed through a goal hypothesis without a photo match: on to the next one
+            self._tour_next("arrived")
+            dg = math.hypot(pose[0] - self.goal[0], pose[1] - self.goal[1])
+            dyaw = abs(wrap(pose[2] - self.goal[2]))
+            arrived = False
+            rec["tour_next"] = "arrived"
         if self.direct is not None:
             rel = self.direct["rel"]
             arrived = (math.hypot(rel[0], rel[1]) <= servo_pos_tol
                        and abs(rel[2]) <= self.cfg["servo_yaw_tol"] and dg <= GOAL_POS_TOL)
+            if arrived and cons_gate and self.direct.get("src") in ("dvo-unverified", "dvo-reseed"):
+                arrived = False                 # opus_v7: DVO alone may not check in while tight
+                rec["unverified"] = True
         elif self.goal_meas:
             # photos seen before but not now: require the tighter map-based tolerance
             arrived = dg <= servo_pos_tol and dyaw <= self.cfg["servo_yaw_tol"]
+            if arrived and cons_gate:
+                arrived = False                 # opus_v7: no map-only check-in while tight
+                rec["no_photo"] = True
         elif arrived and self._confirm_spent() < self.cfg.get("confirm_ticks", 0):
             # map says arrived but no photo has confirmed it: keep closing in on the map goal
             # (new viewpoints) while the photo matcher keeps trying, for a bounded number of ticks
@@ -1265,6 +1891,28 @@ class GridNavAgent(Agent):
                 rec["spl_exit"] = "servo" if self.servo_ticks > self.cfg["spl_servo_ticks"] else "ref"
                 self.trace.append(rec)
                 return Action.CHECKIN
+        if arrived and self._search_wanted():
+            # map-only arrival without a single goal-photo match all run: tour the hypotheses
+            self._search_begin()
+            rec["tour_begin"] = len(self.tour)
+            arrived = False
+        fine_late = (self.fine is not None and bool(self.cfg.get("fine_hard_frac")) and bool(self.ref_ticks)
+                     and self.ticks <= self.cfg["fine_hard_frac"] * self.ref_ticks)
+        if self.cfg.get("fine_dock") and (cons_gate or fine_late) and self.search_state != "tour":
+            if arrived and not self.fine_done and (self.fine is not None or self.fine_spent > 0):
+                arrived = False                 # neon_v6: once started, the fine stage decides
+                rec["held_for_fine"] = True
+            fa = self._fine_dock(rec)
+            if fa == "CHECKIN":
+                rec["action"] = "CHECKIN"
+                self.trace.append(rec)
+                return Action.CHECKIN
+            if fa is not None:
+                self.last = (int(fa), 1)
+                self.ticks += 1
+                rec["action"] = int(fa)
+                self.trace.append(rec)
+                return Action(int(fa)), 1
         if arrived or self.ticks >= self.max_ticks:
             rec["action"] = "CHECKIN"
             self.trace.append(rec)
@@ -1292,6 +1940,20 @@ class GridNavAgent(Agent):
                   and dg <= GOAL_POS_TOL and dyaw <= GOAL_YAW_TOL):
                 # inside the photo-confirm window with nothing left to plan: change the
                 # viewpoint a little so the goal-photo matcher gets fresh views
+                a = self._wiggle_action()
+                rec["wiggle"] = self.wiggle_n
+            elif self.search_state == "tour":
+                # the planner cannot reach this hypothesis (yet): try the next one now
+                self._tour_next("unreachable")
+                rec["tour_next"] = "unreachable"
+                a = self._tour_plan(rec)
+            elif dg <= GOAL_POS_TOL and dyaw <= GOAL_YAW_TOL and self._search_wanted():
+                self._search_begin()
+                rec["tour_begin"] = len(self.tour)
+                a = self._tour_plan(rec)
+            elif cons_gate and dg <= GOAL_POS_TOL and dyaw <= GOAL_YAW_TOL:
+                # opus_v7: nothing left to plan but no verified photo arrival yet: change the
+                # viewpoint a little (in place) instead of checking in on the map
                 a = self._wiggle_action()
                 rec["wiggle"] = self.wiggle_n
             elif dg <= GOAL_POS_TOL and dyaw <= GOAL_YAW_TOL:

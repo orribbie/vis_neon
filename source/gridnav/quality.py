@@ -39,6 +39,11 @@ MAX_GOAL_COST = 1.0          # goal-photo depth match cost (good maps: about 0.4
 MAX_GOAL_COST_VIS = 2.5      # relaxed ceiling (WARN instead of FAIL) when RootSIFT verified the goal
 VIS_VERIFY_INLIERS = 40      # min RootSIFT inliers required to downgrade goal_cost > 1.0 to WARN
 VIS_VERIFY_SHIFT_CM = 2.0    # max geometric->visual shift (cm) for visual goal verification
+# Keyframes posed by a single trajectory share that trajectory's slips, so their RootSIFT
+# agreement with the goal is not independent of a map error there (2026-12-09 rehearsal,
+# seed 303: cost 1.76, 146 inliers, all from one slipped tail, goal 0.8 m off). Only a
+# confirmation drawn from >= VIS_VERIFY_TRAJS trajectories may relax the geometric checks.
+VIS_VERIFY_TRAJS = 2
 MIN_GOAL_MARGIN = 1.2        # runner-up cost (>= 0.3 m away) / best cost (hard)
 WARN_GOAL_MARGIN = 2.5       # below this: warning only
 DISTINCT = 0.3               # metres: alternatives closer than this are the same place
@@ -195,8 +200,13 @@ def assess(data_dir: Path, cache_dir: Path, m: dict) -> dict:
     vis_verified = (bool(vt.get("refined"))
                     and int(vt.get("vis_inliers") or 0) >= VIS_VERIFY_INLIERS
                     and float(vt.get("vis_shift_cm", float("inf"))) < VIS_VERIFY_SHIFT_CM)
+    # A poor geometric fit (cost > 1.0) means the map itself is probably wrong at the goal, and
+    # keyframes posed by the one trajectory that mapped it share that error: only an independent
+    # confirmation (>= VIS_VERIFY_TRAJS trajectories) may relax it. A good fit with a small
+    # margin is a look-alike-room question, which keyframes at the chosen place do answer.
+    vis_independent = vis_verified and int(vt.get("vis_trajs") or 0) >= VIS_VERIFY_TRAJS
     cost_ok = m["goal_cost"] <= MAX_GOAL_COST
-    cost_downgrade = (not cost_ok and vis_verified and gm >= MIN_GOAL_MARGIN
+    cost_downgrade = (not cost_ok and vis_independent and gm >= MIN_GOAL_MARGIN
                       and m["goal_cost"] <= MAX_GOAL_COST_VIS)
     check("goal match cost", cost_ok, round(m["goal_cost"], 3),
           f"{MAX_GOAL_COST} (vis-verified warn <= {MAX_GOAL_COST_VIS})" if cost_downgrade else MAX_GOAL_COST,

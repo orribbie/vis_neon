@@ -129,3 +129,22 @@ All four versions live cleanly side by side in [`PROFILES`](../source/gridnav/ag
 | [`source/vlad.py`](../source/vlad.py) & [`source/baseline_agent.py`](../source/baseline_agent.py) | [`VLADExtractor`](../source/vlad.py#L54-L123), [`BaselineAgent`](../source/baseline_agent.py#L39-L160) | Approach 1: Course RootSIFT + VLAD topological baseline |
 | [`source/visual_map.py`](../source/visual_map.py) & [`source/autonomous_agent.py`](../source/autonomous_agent.py) | [`VisualMap`](../source/visual_map.py#L40-L600), [`PerceptionAgent`](../source/autonomous_agent.py#L116-L539) | Approach 2: Sparse topological keyframe graph + RootSIFT servo |
 | [`source/wall_localization.py`](../source/wall_localization.py) | [`extract_features()`](../source/wall_localization.py#L67-L129), [`estimate_pose()`](../source/wall_localization.py#L147-L224) | Wall-masked RootSIFT relative SE(2) estimator shared across approaches |
+
+
+---
+
+## 5. `neon_v6` check-in pipeline (`source/gridnav/agent.py`, 2026-12-09)
+
+| Piece | Function | What it does |
+|---|---|---|
+| Profile | [`PROFILES["neon_v6"]`](../source/gridnav/agent.py#L191) | all `neon_v6` settings; `neon_v5.5` at [L205](../source/gridnav/agent.py#L205) |
+| Photo estimate | [`_goal_relative`](../source/gridnav/agent.py#L595) | DVO once locked, else RootSIFT |
+| Agreement / restart | [`_consensus`](../source/gridnav/agent.py#L610) | DVO vs RootSIFT; on conflict DVO restarted from RootSIFT, lower RMSE kept |
+| DVO-SE2 | [`_goal_relative_dvo`](../source/gridnav/agent.py#L540) | `seed_rel` restarts the alignment from another estimate |
+| RootSIFT | [`_goal_relative_sift`](../source/gridnav/agent.py#L641) | four goal views, mutual ratio test, RANSAC rigid fit |
+| Goal filter | [`_servo_update`](../source/gridnav/agent.py#L677) | 3-DOF Kalman goal estimate from the photo measurements |
+| Tolerances | [`_relaxed`](../source/gridnav/agent.py#L766), [`_servo_pos_tol`](../source/gridnav/agent.py#L775) | stepped tolerance, tick-budget relax |
+| Fine docking | [`_fine_dock`](../source/gridnav/agent.py#L1634), [`_fine_macro_ok`](../source/gridnav/agent.py#L1625), [`_fine_leave`](../source/gridnav/agent.py#L1783) | calibration tour, nudges, re-rolls, corrective steps, check-in |
+| Check-in decision | [`act`](../source/gridnav/agent.py#L1790) | agreement gate, fine-docking hold, final `CHECKIN` |
+| Video | [`make_run_video.py`](../source/gridnav/make_run_video.py) | frames saved during a run; `run-video.mp4` and stills afterwards |
+| Local ground truth | [`run_local_rehearsal.py`](../source/gridnav/run_local_rehearsal.py) | builds a maze from scratch, drives it, logs `truth.json` |

@@ -13,7 +13,9 @@ opus_v5) refuse to go online without it.
 Both modes run the map-quality gate (``quality.py``, cached in ``gridnav-quality.json``); an
 online run is refused before any session opens if a hard check fails (``--allow-bad-map``
 overrides). After an online run, ``records.py`` writes ``run-summary.json``, appends to
-``runs-index.jsonl`` and updates ``best-run.json`` only if the score improved.
+``runs-index.jsonl`` and updates ``best-run.json`` only if the score improved. The run folder
+keeps every camera frame (``--frames-every``) and, after the record is written,
+``make_run_video.py`` renders ``run-video.mp4`` and PNG stills from it (``--no-video`` skips).
 """
 from __future__ import annotations
 
@@ -38,6 +40,7 @@ from gridnav import quality as Q, records as R  # noqa: E402
 from gridnav.agent import (DEFAULT_PROFILE, GOAL_POS_TOL, GOAL_YAW_TOL, PROFILES, GridNavAgent,  # noqa: E402
                            mission_file, parse_size, prepare, wrap)
 from gridnav.target import split_views  # noqa: E402
+from gridnav.make_run_video import FrameSaver, render as render_video  # noqa: E402
 
 
 def target_mismatch(info_targets, target_jpg) -> float:
@@ -150,6 +153,11 @@ def main(argv=None):
                     help="run online even if the map-quality gate fails (not recommended)")
     ap.add_argument("--prepare-only", action="store_true",
                     help="offline preparation only (the default without --online-approved)")
+    ap.add_argument("--frames-every", type=int, default=1, metavar="N",
+                    help="save every Nth camera frame to the run folder (default 1 = every step, for "
+                         "the run video; runs before 2026-12-09 saved every 5th; 0 = none)")
+    ap.add_argument("--no-video", action="store_true",
+                    help="do not render run-video.mp4 after the run")
     a = ap.parse_args(argv)
     if a.prepare_only and a.online_approved:
         ap.error("--prepare-only and --online-approved are mutually exclusive")
@@ -194,6 +202,7 @@ def main(argv=None):
                          ref_ticks=ref_ticks)
     result, session_id = None, None
     act_errors = []
+    frames = FrameSaver(run_dir, a.frames_every)   # background thread: the loop only copies the image
     try:
         with connect(a.challenge) as session:
             info = session.info
@@ -211,7 +220,7 @@ def main(argv=None):
                 print("ABORTED: goal photos differ from target.jpg", flush=True)
                 return
             obs = session.initial_observation
-            cv2.imwrite(str(run_dir / f"{obs.step:05d}.jpg"), obs.image)
+            frames.put(obs.step, obs.image)
             while obs.steps_left > 0:
                 dec = robust_act(agent, obs, act_errors)
                 action, repeat = dec if isinstance(dec, tuple) else (dec, 1)
@@ -219,12 +228,14 @@ def main(argv=None):
                     result = session.checkin()
                     break
                 obs = session.step(action, int(repeat))
-                if obs.step % 5 == 0:
-                    cv2.imwrite(str(run_dir / f"{obs.step:05d}.jpg"), obs.image)
+                frames.put(obs.step, obs.image)
             else:
                 session.abort("step budget exhausted")
     finally:
         agent.finish(result)            # the trace is saved even if the session loop raised
+        frames.close()
+        print(f"camera frames saved: {frames.saved}" + (f" ({frames.failed} failed)" if frames.failed else ""),
+              flush=True)
         if act_errors:
             (run_dir / "act-errors.txt").write_text("\n".join(act_errors))
             print(f"agent.act errors this run: {len(act_errors)} (see act-errors.txt)", flush=True)
@@ -243,6 +254,12 @@ def main(argv=None):
                          quota=quota, session_id=session_id)
     print("RUN SUMMARY", json.dumps(rec["trace"]), flush=True)
     print("best-run.json", "UPDATED" if rec["best_updated"] else "unchanged", flush=True)
+    if not a.no_video:
+        try:                            # after the record: a video failure never touches the run record
+            render_video(run_dir, stills=True)
+        except Exception as e:
+            print(f"run video not rendered: {e!r} (retry: python source/gridnav/make_run_video.py {run_dir})",
+                  flush=True)
 
 
 if __name__ == "__main__":

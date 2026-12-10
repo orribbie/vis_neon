@@ -478,6 +478,12 @@ def build(data_dir: Path, passes: int = 2, verbose=True, size: int = 31, clean: 
             cuts[t] = 0
             continue
         L = clean_prefix_len(scans[:L0], poses[:L0], qual[:L0], canvas, base_ev=ev)
+        L_loo = loo_slip_cut(ev, poses, scans, qual, L)
+        if L_loo is not None and L_loo < L:
+            if verbose:
+                print(f"pass 0 merge {t.name}: leave-one-out slip vs merged map -> cut {L} -> {L_loo}",
+                      flush=True)
+            L = L_loo
         cuts[t] = L
         _add_traj_ev(ev, scans, poses, qual, L)
         if verbose:
@@ -508,6 +514,18 @@ def build(data_dir: Path, passes: int = 2, verbose=True, size: int = 31, clean: 
             Lr = clean_prefix_len(scans_r, poses_r, qual_r, canvas, base_ev=ev_new)
             scans_b, poses_b, qual_b = best[t]
             Lb = clean_prefix_len(scans_b[:cuts[t]], poses_b[:cuts[t]], qual_b[:cuts[t]], canvas, base_ev=ev_new)
+            # ev_new does not contain t yet: cut either candidate at a leave-one-out slip
+            for tag_, L_, sc_, po_, qu_ in (("retrack", Lr, scans_r, poses_r, qual_r),
+                                            ("kept", Lb, scans_b, poses_b, qual_b)):
+                L_loo = loo_slip_cut(ev_new, po_, sc_, qu_, L_)
+                if L_loo is not None and L_loo < L_:
+                    if verbose:
+                        print(f"pass {ps} {t.name}: leave-one-out slip ({tag_}) -> cut {L_} -> {L_loo}",
+                              flush=True)
+                    if tag_ == "retrack":
+                        Lr = L_loo
+                    else:
+                        Lb = L_loo
             if Lr > Lb:
                 best[t] = retracked[t]
                 cuts[t] = Lr
@@ -548,6 +566,83 @@ def frame_agreement(occ_canvas, known_canvas, poses, scans, stride=10):
         m = (weight > 0) & np.isfinite(depth) & (depth < 2.0)
         out.append((i, float(np.mean(np.abs(depth[m] - d[m]) < 0.05 + 0.05 * d[m])) if m.sum() >= 20 else np.nan))
     return out
+
+
+def loo_agreement(base_ev: M.WallEvidence, poses, scans, qual, end: int, stride: int = 20,
+                  min_cols: int = 25, max_depth: float = 2.0, cull: float = 2.3):
+    """Leave-one-out frame agreement: [(frame, fraction)] of a trajectory's frames against a
+    map built WITHOUT that trajectory (base_ev = the other trajectories' evidence).
+
+    clean_prefix_len() scores frames against a map that already contains the candidate's own
+    evidence, so a trajectory that slipped by a whole 0.4 m lattice period largely agrees
+    with the walls it painted itself. Here only columns whose ray stays inside cells the
+    other trajectories observed count: the column is raycast twice, unknown cells as free and
+    as walls, and is informative only when both hit the same surface. A frame with fewer
+    than min_cols informative columns is NaN (no independent evidence there)."""
+    from gridnav import geometry as G
+    occ, known = base_ev.to_grid()
+    out = []
+    if int((known & (occ > 0.5)).sum()) < 50:
+        return out
+    occ_f = np.where(known, occ, 0.0)
+    occ_w = np.where(known, occ, 1.0)
+    boxes_f_all = G.wall_boxes(occ_f)
+    boxes_w_all = G.wall_boxes(occ_w)
+
+    def near(boxes, x, y):
+        if len(boxes) == 0:
+            return boxes
+        dx = np.maximum(np.maximum(boxes[:, 0] - x, 0.0), x - boxes[:, 2])
+        dy = np.maximum(np.maximum(boxes[:, 1] - y, 0.0), y - boxes[:, 3])
+        return boxes[(dx * dx + dy * dy) <= cull * cull]
+
+    for i in range(0, min(end, len(poses)), stride):
+        if qual[i] <= 0:
+            continue
+        x, y = float(poses[i][0]), float(poses[i][1])
+        depth, weight = scans[i][0].astype(float), scans[i][1].astype(float)
+        d_f, _ = G.raycast_boxes(near(boxes_f_all, x, y), poses[i])
+        d_w, _ = G.raycast_boxes(near(boxes_w_all, x, y), poses[i])
+        m = ((weight > 0) & np.isfinite(depth) & (depth < max_depth)
+             & (np.abs(d_f - d_w) < 0.01) & (d_f < max_depth + 0.3))
+        if m.sum() < min_cols:
+            out.append((i, np.nan))
+            continue
+        out.append((i, float(np.mean(np.abs(depth[m] - d_f[m]) < 0.05 + 0.05 * d_f[m]))))
+    return out
+
+
+def persistent_slip(agreement, bad: float = 0.7, window: int = 40, min_window: int = 12,
+                    frac: float = 0.6, margin: int = 60) -> int | None:
+    """Frame index of the first bad sample from which the disagreement persists: of the next
+    `window` informative samples (>= min_window of them), at least `frac` are below `bad`.
+    A lattice-period slip keeps disagreeing until the trajectory ends; a transient burst
+    (door frames, an error in the other map) recovers within a few hundred frames."""
+    vals = [(i, v) for i, v in agreement if np.isfinite(v)]
+    for k, (i, v) in enumerate(vals):
+        if v >= bad:
+            continue
+        win = vals[k:k + window]
+        if len(win) < min_window:
+            break
+        if sum(w < bad for _, w in win) >= frac * len(win):
+            return max(0, i - margin)
+    return None
+
+
+def loo_slip_cut(base_ev: M.WallEvidence | None, poses, scans, qual, end: int,
+                 stride: int = 20) -> int | None:
+    """First frame of a sustained disagreement with the other trajectories' map (see
+    loo_agreement and persistent_slip), or None if the trajectory never persistently
+    disagrees where the others observed. None also when base_ev is empty.
+    GRIDNAV_NO_LOO=1 disables the check (A/B comparisons against the pre-2026-12-09 builder)."""
+    if base_ev is None or end <= 0 or os.environ.get("GRIDNAV_NO_LOO") == "1":
+        return None
+    agr = loo_agreement(base_ev, poses, scans, qual, end, stride=stride)
+    if not agr:
+        return None
+    cut = persistent_slip(agr, margin=3 * stride)
+    return None if cut is None else int(cut)
 
 
 def first_slip(agreement, bad=0.7, window=5, need=3, margin=20):

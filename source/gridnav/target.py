@@ -251,10 +251,12 @@ def localize_visual(occ, img: np.ndarray, map_npz: Path, data_dir: Path, *,
                 right = np.array([math.sin(tg), -math.cos(tg)])
                 gxy = np.array([mx, my]) - rel[0] * right - rel[1] * fwd
                 if math.hypot(float(gxy[0]) - cx, float(gxy[1]) - cy) <= 0.22:
-                    obs_list.append((float(gxy[0]), float(gxy[1]), tg, int(r["inliers"]), float(r["error"]), dist))
+                    obs_list.append((float(gxy[0]), float(gxy[1]), tg, int(r["inliers"]), float(r["error"]), dist,
+                                     ti))
 
         vis_inliers = 0
         vis_matches = 0
+        vis_trajs = 0               # distinct exploration trajectories behind the agreeing matches
         vis_pose = None
         vis_err = 1.0
         if obs_list:
@@ -265,6 +267,7 @@ def localize_visual(occ, img: np.ndarray, map_npz: Path, data_dir: Path, *,
             cluster = [b for b in obs_list if _agree(best_m, b)]
             vis_inliers = int(sum(b[3] for b in cluster))
             vis_matches = len(cluster)
+            vis_trajs = len({b[6] for b in cluster})
             vis_err = float(np.median([b[4] for b in cluster]))
             ws = np.array([b[3] / (((b[4] + 0.005) ** 2) * (1.0 + 4.0 * b[5] ** 2)) for b in cluster], dtype=float)
             ws /= ws.sum()
@@ -281,7 +284,8 @@ def localize_visual(occ, img: np.ndarray, map_npz: Path, data_dir: Path, *,
             "geo_pose": (cx, cy, cyaw), "vis_pose": vis_pose,
             "vis_inliers": vis_inliers, "vis_matches": vis_matches,
             "vis_err": vis_err, "strong": strong, "is_base": is_base,
-            "n_frames": len(picked),
+            "n_frames": len(picked), "vis_trajs": vis_trajs,
+            "near_trajs": len({it[1] for it in near}),
         })
         # Fast exit: if candidate 0 has overwhelming visual confirmation and next candidates
         # are already well separated geometrically (> 0.6 worse), skip scanning remaining rooms.
@@ -328,6 +332,9 @@ def localize_visual(occ, img: np.ndarray, map_npz: Path, data_dir: Path, *,
         "vis_inliers": int(win["vis_inliers"]),
         "vis_matches": int(win["vis_matches"]),
         "vis_err": round(float(win["vis_err"]), 4),
+        # Independence of the confirmation: keyframes posed by one trajectory share its slips
+        "vis_trajs": int(win["vis_trajs"]),
+        "near_trajs": int(win["near_trajs"]),
         "vis_shift_cm": round(float(vis_shift_cm), 2),
         "geo_pose": [round(float(v), 4) for v in win["geo_pose"]],
         "cands_checked": len(evaluated),

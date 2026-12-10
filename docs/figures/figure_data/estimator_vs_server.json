@@ -1,0 +1,285 @@
+[
+ {
+  "session": "fb43f181269a",
+  "challenge": "515b23a3c14a",
+  "profile": null,
+  "server": [
+   2.37,
+   0.51
+  ],
+  "dvo": [
+   2.4,
+   0.49
+  ],
+  "sift": [
+   2.4,
+   0.81
+  ],
+  "sift_inl": 55,
+  "trace_direct": [
+   -0.0146,
+   0.0195,
+   -0.0143,
+   57
+  ]
+ },
+ {
+  "session": "dd5f193726df",
+  "challenge": "da90a443e215",
+  "profile": "v1",
+  "server": [
+   4.58,
+   3.41
+  ],
+  "dvo": [
+   4.51,
+   3.31
+  ],
+  "sift": [
+   4.66,
+   3.18
+  ],
+  "sift_inl": 26,
+  "trace_direct": null
+ },
+ {
+  "session": "7426735b0d2a",
+  "challenge": "70594c50463a",
+  "profile": "neon_v4",
+  "server": [
+   0.85,
+   1.08
+  ],
+  "dvo": [
+   0.88,
+   0.89
+  ],
+  "sift": [
+   1.14,
+   0.97
+  ],
+  "sift_inl": 65,
+  "trace_direct": [
+   0.0016,
+   -0.0088,
+   -0.0149,
+   689
+  ]
+ },
+ {
+  "session": "4da99a7c55b8",
+  "challenge": "7334034f4eb3",
+  "profile": "neon_v3",
+  "server": [
+   0.8,
+   1.05
+  ],
+  "dvo": [
+   0.75,
+   0.89
+  ],
+  "sift": [
+   0.94,
+   1.94
+  ],
+  "sift_inl": 61,
+  "trace_direct": [
+   -0.0034,
+   -0.0058,
+   -0.0127,
+   705
+  ]
+ },
+ {
+  "session": "ebd92e8dfadf",
+  "challenge": "8869523a7415",
+  "profile": "neon_v4",
+  "server": [
+   4.09,
+   1.2
+  ],
+  "dvo": [
+   1.47,
+   0.34
+  ],
+  "sift": [
+   4.16,
+   1.34
+  ],
+  "sift_inl": 22,
+  "trace_direct": [
+   0.0037,
+   -0.0144,
+   0.0068,
+   576
+  ]
+ },
+ {
+  "session": "476a82f50386",
+  "challenge": "d86a8f47a756",
+  "profile": "neon_v4",
+  "server": [
+   0.66,
+   2.39
+  ],
+  "dvo": [
+   0.22,
+   1.66
+  ],
+  "sift": [
+   1.0,
+   3.05
+  ],
+  "sift_inl": 90,
+  "trace_direct": [
+   -0.0027,
+   -0.0002,
+   -0.0298,
+   717
+  ]
+ },
+ {
+  "session": "89ed4e0a4563",
+  "challenge": "fa948e96c322",
+  "profile": "neon",
+  "server": [
+   0.34,
+   1.8
+  ],
+  "dvo": [
+   0.21,
+   1.55
+  ],
+  "sift": [
+   0.67,
+   1.41
+  ],
+  "sift_inl": 70,
+  "trace_direct": [
+   0.0046,
+   -0.0048,
+   -0.0242,
+   70
+  ]
+ },
+ {
+  "session": "517fb66faa10",
+  "challenge": "fa948e96c322",
+  "profile": "neon_v3",
+  "server": [
+   0.44,
+   1.26
+  ],
+  "dvo": [
+   6.46,
+   3.53
+  ],
+  "sift": [
+   0.72,
+   1.96
+  ],
+  "sift_inl": 86,
+  "trace_direct": [
+   -0.0185,
+   0.0186,
+   0.0064,
+   750
+  ]
+ },
+ {
+  "session": "e7f01c018c69",
+  "challenge": "fa948e96c322",
+  "profile": "neon_v4",
+  "server": [
+   1.07,
+   1.13
+  ],
+  "dvo": [
+   0.99,
+   0.88
+  ],
+  "sift": [
+   1.32,
+   0.82
+  ],
+  "sift_inl": 68,
+  "trace_direct": [
+   0.0003,
+   -0.0099,
+   -0.0149,
+   704
+  ]
+ },
+ {
+  "session": "cd55debb929c",
+  "challenge": "fa948e96c322",
+  "profile": "neon_v4",
+  "server": [
+   1.12,
+   1.02
+  ],
+  "dvo": [
+   1.08,
+   0.91
+  ],
+  "sift": [
+   1.1,
+   0.16
+  ],
+  "sift_inl": 80,
+  "trace_direct": [
+   -0.0065,
+   -0.0089,
+   -0.0167,
+   664
+  ]
+ },
+ {
+  "session": "1934e0c44cfd",
+  "challenge": "fa948e96c322",
+  "profile": "opus_v6",
+  "server": [
+   1.24,
+   1.89
+  ],
+  "dvo": [
+   1.16,
+   1.47
+  ],
+  "sift": [
+   0.84,
+   1.59
+  ],
+  "sift_inl": 80,
+  "trace_direct": [
+   -0.0122,
+   0.0067,
+   -0.0329,
+   743
+  ]
+ },
+ {
+  "session": "4723b4de487c",
+  "challenge": "fa948e96c322",
+  "profile": "opus_v6",
+  "server": [
+   0.75,
+   0.64
+  ],
+  "dvo": [
+   0.67,
+   0.45
+  ],
+  "sift": [
+   1.11,
+   0.29
+  ],
+  "sift_inl": 68,
+  "trace_direct": [
+   0.006,
+   0.0017,
+   -0.011,
+   746
+  ]
+ }
+]

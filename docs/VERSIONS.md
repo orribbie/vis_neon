@@ -1,4 +1,4 @@
-# Version Evolution (`v1 → v4`)
+# Version Evolution (`v1 → v6`)
 
 All four versions of **`neon_vis`** share the same clean, modular package ([`source/gridnav/`](../source/gridnav/)) and are selectable at runtime via `--profile <neon|neon_v2|neon_v3|neon_v4>` defined in [`PROFILES` (`source/gridnav/agent.py#L44-L138`)](../source/gridnav/agent.py#L44-L138).
 
@@ -52,3 +52,21 @@ All four versions of **`neon_vis`** share the same clean, modular package ([`sou
 1. **`v1 → v2`:** Added ESDF soft wall centering (`clr_pref=0.135 m`) and error-weighted servoing to increase safety clearance and docking precision. Learned that `_ct_steer` caused corridor chatter and pure-Python weighted A\* remained latency-bound (`0.5–2.3 s` spikes).
 2. **`v2 → v3`:** Compiled exact continuous-action A\* to C99 (`astar_c.c`), dropped `_ct_steer`, added `1.85 m` early-fork wall verification, and replaced sparse ORB/RootSIFT with **Cross-Height `DVO-SE2`** (`dz = +0.048 m`). Peak latency plummeted `7.5×` and `51×51` docking hit `0.51 cm / 0.08°`.
 3. **`v3 → v4`:** Discovered two subtle root causes—(a) setting `aim_yaw_tol = 0.024 < TURN/2 = 0.030 rad` made 20% of headings unreachable (`CHECKIN-noplan`), and (b) sliding-median replan churn caused `138` approach ticks on `51×51`—plus noticed `11.4 ms/tick` spent in unvectorized Python perception/EKF. `v4` resolved all three while adding offline Joint Vis-Geo target localization and dormant 360° kidnapped-robot recovery.
+
+
+---
+
+## `neon_v5.5` and `neon_v6` (2026-12-09)
+
+Both keep `neon_v4`'s map, goal localization, planner and tracker, and change only how the robot decides it has arrived. Definitions: [`PROFILES["neon_v6"]`](../source/gridnav/agent.py#L191) and [`PROFILES["neon_v5.5"]`](../source/gridnav/agent.py#L205). Development names `opus_v8` / `opus_v8a` remain as aliases.
+
+| Step | Profile | Change | Local median arrival (27 paired runs) |
+|---|---|---|---:|
+| baseline | `neon_v4` (as `opus_v6`) | DVO-SE2 servo; checks in at 8.5 mm, 18 mm after 16 photo ticks | 7.83 mm |
+| 1 | `opus_v7` | check in only when DVO and RootSIFT agree (1 cm / 2°); stepped 5 → 7 → 10 mm tolerance; relax at 85% of the reference | 5.29 mm |
+| 2 | `neon_v5.5` | on disagreement restart DVO from RootSIFT and keep the lower RMSE; fine docking under 12 mm with exact in-place turns (nudges, re-rolls), 1.0 → 1.5 → 2.5 mm | 2.01 mm |
+| 3 | `neon_v6` | 360° four-photo calibration when ≥ 220 ticks remain; single corrective step for along-axis errors ≥ 15 mm; retry after a no-room exit; relax at 90%, fine docking until 95% of the reference | 1.37 mm |
+
+Tried and dropped (local medians): fixed 5 mm target without stages (one bad tail), choosing moves by predicted outcome (2.15 mm), stricter fine-docking entry/exit 8/12 mm (2.64 mm), calibration without a tick budget (2.35 mm), a last-resort check-in at 97% of the reference (checked in 2–4 cm off where the map's reference was too short).
+
+Server: `neon_v5.5` 0.81 / 1.02 mm (41×41), 0.89 mm (51×51); `neon_v6` 0.87 / 0.72 mm (41×41), 0.44 mm (51×51), and final attempt #3 3.18 mm.
