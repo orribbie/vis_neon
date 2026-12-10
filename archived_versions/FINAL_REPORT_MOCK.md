@@ -1,3 +1,5 @@
+[← Main Report (`neon_v6`)](../README.md) · [All Archived Versions](README.md)
+
 # ROB-GY 6203 Final Report — mock on the 51×51 challenge `70594c50463a`
 
 This is the report rehearsed on a practice challenge, in the order of the course's
@@ -57,7 +59,7 @@ Tag evidence, from the code:
 ## Slide 3 — Method: the Six Functions (4 pts)
 
 Constants are for profile `neon_v4` (`source/gridnav/agent.py` `PROFILES["neon_v4"]`).
-TODO(final): if the final run uses `opus_v5`, add its check-in changes to row 6 (see [`README.md`](../README.md#2-run-on-a-challenge)).
+TODO(final): if the final run uses `opus_v5`, add its check-in changes to row 6 (see [`README.md`](../README.md#reproduce--repo-layout)).
 
 | Function (points) | Technique | Input to output | Key parameter, with value | Why this choice |
 |---|---|---|---|---|
@@ -74,7 +76,7 @@ TODO(final): if the final run uses `opus_v5`, add its check-in changes to row 6 
 
 | Figure 1 | Figure 2 |
 |---|---|
-| ![51x51 map](assets/slide4_fig1_51x51_map.png) | ![51x51 live run](assets/slide4_fig2_51x51_live_run.png) |
+| ![51x51 map](../docs/assets/slide4_fig1_51x51_map.png) | ![51x51 live run](../docs/assets/slide4_fig2_51x51_live_run.png) |
 | **Caption:** The 51×51 occupancy map was built offline only from the exploration recordings: 7,908 tracked 5-tick frames (blue), 98.9 % coverage. Depth matching plus RootSIFT puts the goal at cell [33, 20] (red, cost 0.525, margin 5.54). The pre-fix map put it 0.40 m short at [31, 20] (orange ×). | **Caption:** Server run `545f81b75788` (neon_v4, orange) follows the 512-tick C99 plan (blue dashed) and checks in after 526 steps (SPL 1.000) at 0.93 cm/0.64°. Inset: the Kalman servo docks in 58 approach ticks; neon_v3 took 138. |
 
 TODO(final): regenerate both figures for the Final Challenge map and selected run.
@@ -92,7 +94,7 @@ Local comparison: one fresh 31×31 maze (seed 202), 3 noisy exploration routes, 
 | Metric lattice SLAM + Python A\* (neon v1) | Wall-edge LiDAR + lattice SLAM + weighted A\* + RootSIFT servo | 10.0/10, 605 steps; server 51×51 10.0/10, 556 steps | Upgraded: Python A\* spikes of 1.3–2.3 s. |
 | Metric lattice SLAM + DVO-SE2 + C99 A\* + Kalman (neon_v4) | Above + DVO-SE2 VO/servo, C99 A\* + 5 mm micro-dock, Kalman check-in | 10.0/10, 545 steps; server 8/8 runs 10.0/10 (51×51: 526 steps) | Kept: fastest (5.06 s total think on 51×51 vs 19.16 s), 0 CHECKIN-noplan. |
 
-![Approaches and evolution](assets/report_fig2_approaches_and_evolution.png)
+![Approaches and evolution](../docs/assets/report_fig2_approaches_and_evolution.png)
 
 ### Your own idea — 42 words (limit 50)
 
@@ -131,7 +133,7 @@ TODO(final): replace this table with every server run on the Final Challenge, fa
 
 ## Slide 6b — Failure Analysis (continued)
 
-![Failure analysis](assets/report_fig3_failure_analysis.png)
+![Failure analysis](../docs/assets/report_fig3_failure_analysis.png)
 
 *Left: scan-to-map RMS per tick. 2.5 triggers a lattice retry; 3.0 (or 1.6 with a 7 cm jump) rejects the fix; "no valid fit" ticks are clipped. Right: why heading tolerances below TURN/2 are unreachable.*
 

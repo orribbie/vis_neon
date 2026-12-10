@@ -1,3 +1,5 @@
+[← Main Report (`neon_v6`)](../../README.md) · [All Archived Versions](../README.md)
+
 # Version 2 — `neon_v2` (ESDF Wall Centering & Cross-Track Steering)
 
 **Profile definition:** [`source/gridnav/agent.py#L80-L89`](../../source/gridnav/agent.py#L80-L89)
@@ -65,4 +67,4 @@ python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon
 python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon_v2 --online-approved  # ONE counted attempt; explicit approval only
 ```
 
-Run `make` first. See the [main README](../../README.md#reproduce) for data placement, `--size`, caching and the approval rule.
+Run `make` first. See the [main README](../../README.md#reproduce--repo-layout) for data placement, `--size`, caching and the approval rule.

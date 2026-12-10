@@ -1,3 +1,5 @@
+[← Main Report (`neon_v6`)](../../README.md) · [All Archived Versions](../README.md)
+
 # Version 3 — `neon_v3` (C99 Exact A\* & Cross-Height `DVO-SE2`)
 
 **Profile definition:** [`source/gridnav/agent.py#L93-L102`](../../source/gridnav/agent.py#L93-L102)
@@ -62,4 +64,4 @@ python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon
 python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon_v3 --online-approved  # ONE counted attempt; explicit approval only
 ```
 
-Run `make` first. See the [main README](../../README.md#reproduce) for data placement, `--size`, caching and the approval rule.
+Run `make` first. See the [main README](../../README.md#reproduce--repo-layout) for data placement, `--size`, caching and the approval rule.

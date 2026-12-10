@@ -1,3 +1,5 @@
+[← Main Report (`neon_v6`)](../README.md) · [All Archived Versions](README.md)
+
 # `neon_vis` v1–v4 (archived README, superseded by the top-level README for neon_v6)
 
 [![Live Server](https://img.shields.io/badge/neon__v4%20server%20runs-8%2F8%20%2010.0%2F10-10b981)](#live-evaluation-server-results-neon_v4)
@@ -7,7 +9,7 @@
 
 Fully autonomous monocular visual navigation stack built for the **NYU ROB-GY 6203 Robot Perception Visual Navigation Challenge**. Starting solely from unposed offline exploration RGB recordings (`320×240`), four 90°-spaced target images (`target.jpg`), and discrete action kinematics—with **zero ground-truth state and zero neural network weights**—`neon_vis` reconstructs a metric occupancy map, localizes the goal from the four target photos (median arrival error `0.55 cm` in the 4-maze unseen-RGB known-occupancy gauntlet), plans optimal continuous-action curved trajectories in C99, and docks visually using cross-height Direct SE(2) Photometric Servoing (`DVO-SE2`).
 
-![Four-Grid Reconstructed Maps and Live Trajectories](assets/vis_neon_four_grids.png)
+![Four-Grid Reconstructed Maps and Live Trajectories](../docs/assets/vis_neon_four_grids.png)
 
 ---
 
@@ -15,11 +17,11 @@ Fully autonomous monocular visual navigation stack built for the **NYU ROB-GY 62
 
 | Resource | Description |
 |---|---|
-| **[Function-by-Function Code Map](CODE_MAP.md)** | Direct clickable `#L...` links to every module, class, and function in `source/gridnav/` and `source/` |
-| **[Version Evolution (`v1 → v4`)](VERSIONS.md)** | Architectural deltas, parameter profiles, and ablation evidence across all four versions |
-| **[Complete Results Ledger](RESULTS.md)** | All 24 live server sessions (`neon_v4` 8/8 at `10.0/10`, `opus_v6` 1/1), 48-ep Paired CRN, 4-maze unseen RGB gauntlet, and 3-paradigm benchmark |
+| **[Function-by-Function Code Map](../docs/CODE_MAP.md)** | Direct clickable `#L...` links to every module, class, and function in `source/gridnav/` and `source/` |
+| **[Version Evolution (`v1 → v4`)](../docs/VERSIONS.md)** | Architectural deltas, parameter profiles, and ablation evidence across all four versions |
+| **[Complete Results Ledger](../docs/RESULTS.md)** | All 24 live server sessions (`neon_v4` 8/8 at `10.0/10`, `opus_v6` 1/1), 48-ep Paired CRN, 4-maze unseen RGB gauntlet, and 3-paradigm benchmark |
 | **[Mock Final Report (`51×51`)](FINAL_REPORT_MOCK.md)** | Rubric-aligned ROB-GY 6203 final report with failure analyses and high-DPI figures |
-| **[Interactive HTML Explorer](vis_neon_explorer.html)** | Self-contained 5-tab interactive explorer (16 live trajectories, 8-algorithm encyclopedia, 6 interactive labs) |
+| **[Interactive HTML Explorer](../docs/vis_neon_explorer.html)** | Self-contained 5-tab interactive explorer (16 live trajectories, 8-algorithm encyclopedia, 6 interactive labs) |
 | **[Machine-Readable Results](../results/)** | Verified JSON logs: [`live_runs_summary.json`](../results/live_runs_summary.json) & [`approaches_benchmark.json`](../results/approaches_benchmark.json) |
 
 ---
@@ -30,16 +32,16 @@ Every version is preserved cleanly as a named profile inside [`PROFILES` (`sourc
 
 | Version | Profile & Code Link | Key Algorithmic Milestone | Live 4-Grid Score | `51×51` Steps | `51×51` Dist / Head | `51×51` Think (Peak) | Dedicated README |
 |---|---|---|---:|---:|---:|---:|---|
-| **v1 (`neon`)** | [`"neon"`](../source/gridnav/agent.py#L70-L75) | Monocular wall-edge LiDAR + `0.40 m` lattice SLAM + Python weighted A\* (`eps=1.08`) + RootSIFT servo + optimistic weak-wall planning | `4/4` `10.0/10` | `556` | `1.52 cm / 0.53°` | `19.16 s` (`1,331 ms`) | [`versions/v1_neon/README.md`](../versions/v1_neon/README.md) |
-| **v2 (`neon_v2`)** | [`"neon_v2"`](../source/gridnav/agent.py#L80-L89) | Soft ESDF wall centering (`clr_pref=0.135 m`) + cached geodesic + bbox tube + cross-track steering (`_ct_steer`) + error-weighted servo | `4/4` `10.0/10` | `581` / `559` | `0.77 cm / 0.26°` | `19.71 s` (`1,551 ms`) | [`versions/v2_neon_v2/README.md`](../versions/v2_neon_v2/README.md) |
-| **v3 (`neon_v3`)** | [`"neon_v3"`](../source/gridnav/agent.py#L93-L102) | **C99 exact A\*** (`eps=1.00`, `35×` faster) + **Cross-height `DVO-SE2`** (`dz=+0.048 m`) + early-fork `1.85 m` wall check | `4/4` `10.0/10` | `594` *(138 appr)* | **`0.51 cm / 0.08°`** | `17.94 s` (`209 ms`) | [`versions/v3_neon_v3/README.md`](../versions/v3_neon_v3/README.md) |
-| **v4 (`neon_v4`)** | [`"neon_v4"`](../source/gridnav/agent.py#L107-L119) | **Vectorized `1.6 ms` perception/EKF** (`8.2×` & `40.3×`) + **C99 5 mm `micro_dock_c`** + `TURN/2` yaw floor (`0` `CHECKIN-noplan`) + **3-DOF Kalman servo** + **Joint Vis-Geo target** + **Dormant 360° recovery** | **`4/4` `10.0/10`** | **`526`** *(58 appr)* | `0.93 cm / 0.64°` | **`5.06 s` (`174 ms`)** | [`versions/v4_neon_v4/README.md`](../versions/v4_neon_v4/README.md) |
+| **v1 (`neon`)** | [`"neon"`](../source/gridnav/agent.py#L70-L75) | Monocular wall-edge LiDAR + `0.40 m` lattice SLAM + Python weighted A\* (`eps=1.08`) + RootSIFT servo + optimistic weak-wall planning | `4/4` `10.0/10` | `556` | `1.52 cm / 0.53°` | `19.16 s` (`1,331 ms`) | [`archived_versions/v1_neon/README.md`](v1_neon/README.md) |
+| **v2 (`neon_v2`)** | [`"neon_v2"`](../source/gridnav/agent.py#L80-L89) | Soft ESDF wall centering (`clr_pref=0.135 m`) + cached geodesic + bbox tube + cross-track steering (`_ct_steer`) + error-weighted servo | `4/4` `10.0/10` | `581` / `559` | `0.77 cm / 0.26°` | `19.71 s` (`1,551 ms`) | [`archived_versions/v2_neon_v2/README.md`](v2_neon_v2/README.md) |
+| **v3 (`neon_v3`)** | [`"neon_v3"`](../source/gridnav/agent.py#L93-L102) | **C99 exact A\*** (`eps=1.00`, `35×` faster) + **Cross-height `DVO-SE2`** (`dz=+0.048 m`) + early-fork `1.85 m` wall check | `4/4` `10.0/10` | `594` *(138 appr)* | **`0.51 cm / 0.08°`** | `17.94 s` (`209 ms`) | [`archived_versions/v3_neon_v3/README.md`](v3_neon_v3/README.md) |
+| **v4 (`neon_v4`)** | [`"neon_v4"`](../source/gridnav/agent.py#L107-L119) | **Vectorized `1.6 ms` perception/EKF** (`8.2×` & `40.3×`) + **C99 5 mm `micro_dock_c`** + `TURN/2` yaw floor (`0` `CHECKIN-noplan`) + **3-DOF Kalman servo** + **Joint Vis-Geo target** + **Dormant 360° recovery** | **`4/4` `10.0/10`** | **`526`** *(58 appr)* | `0.93 cm / 0.64°` | **`5.06 s` (`174 ms`)** | [`archived_versions/v4_neon_v4/README.md`](v4_neon_v4/README.md) |
 
 ---
 
 ## Six-Function Architecture & Direct Code Pointers
 
-Click any link to jump directly to the exact implementation line on GitHub (see [`docs/CODE_MAP.md`](CODE_MAP.md) for the complete module-by-module reference):
+Click any link to jump directly to the exact implementation line on GitHub (see [`docs/CODE_MAP.md`](../docs/CODE_MAP.md) for the complete module-by-module reference):
 
 | # | Pipeline Function | Primary Entry Point | Supporting Functions | Key `neon_v4` Constants |
 |---|---|---|---|---|
@@ -72,7 +74,7 @@ Repeat runs on 2026-12-02, with source byte-identical to this release (`e1ffeb2`
 | **`41×41` Large** | `fa948e96c322` | `2cb27080c505` | **`10.0/10`** | `1.000` | `424` (`436`) | `33` (`15`) | `0.78 cm` | `1.75°` | `8.9 cm` | `3.75 s` (`8.8 / 148 ms`) | `CHECKIN` |
 | **`51×51` Extra Large** | `70594c50463a` | `7426735b0d2a` | **`10.0/10`** | `1.000` | `545` (`512`) | `71` (`51`) | `0.85 cm` | `1.08°` | `8.5 cm` | `4.42 s` (`8.1 / 149 ms`) | `CHECKIN` |
 
-**`neon_v4` server record: 8/8 at `10.0/10`, SPL `1.000`** (24 server runs over all profiles, 23 at `10.0/10`; see [`docs/RESULTS.md`](RESULTS.md)).
+**`neon_v4` server record: 8/8 at `10.0/10`, SPL `1.000`** (24 server runs over all profiles, 23 at `10.0/10`; see [`docs/RESULTS.md`](../docs/RESULTS.md)).
 
 ---
 
@@ -178,7 +180,7 @@ python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile opus
 python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile opus_v5 --online-approved
 ```
 
-- **Profiles.** `opus_v5` = `neon_v4` (same map, goal and plan) + in-place L/R/R/L "wiggle" moves instead of a map-only `CHECKIN-noplan` inside the 30-tick photo-confirm window, a tick-bounded confirm window, `map_final_pos_tol = 1.5 cm`, and an SPL-aware exit. The SPL exit checks in at ≤ 5 cm / 0.07 rad with a photo-confirmed goal once the servo has run > 60 ticks or the run passes 0.9·ref/0.95 ticks. `neon_v4` behaviour is unchanged and produced all 8 scored `neon_v4` runs; `opus_v5` has no server runs yet. `opus_v6` = `neon_v4` (same map, goal and plan) + a lattice-hypothesis goal tour: where `neon_v4` would check in on the map alone without a single goal-photo match in the run, it visits goal + 0.4 m·(i, j), matches every frame against the goal photos, corrects strongly contradicted wall slots from live evidence, and re-targets on two agreeing matches (local 41×41 rehearsal: 9/9 vs `neon_v4` 8/9; one server run, `1934e0c44cfd` on 41×41: `10.0/10`, tour not triggered; see [`docs/REHEARSAL_20261209.md`](REHEARSAL_20261209.md)). Other profiles: `neon | neon_v2 | neon_v3` (history), `v1 | v1p | v1t | v2` (midterm).
+- **Profiles.** `opus_v5` = `neon_v4` (same map, goal and plan) + in-place L/R/R/L "wiggle" moves instead of a map-only `CHECKIN-noplan` inside the 30-tick photo-confirm window, a tick-bounded confirm window, `map_final_pos_tol = 1.5 cm`, and an SPL-aware exit. The SPL exit checks in at ≤ 5 cm / 0.07 rad with a photo-confirmed goal once the servo has run > 60 ticks or the run passes 0.9·ref/0.95 ticks. `neon_v4` behaviour is unchanged and produced all 8 scored `neon_v4` runs; `opus_v5` has no server runs yet. `opus_v6` = `neon_v4` (same map, goal and plan) + a lattice-hypothesis goal tour: where `neon_v4` would check in on the map alone without a single goal-photo match in the run, it visits goal + 0.4 m·(i, j), matches every frame against the goal photos, corrects strongly contradicted wall slots from live evidence, and re-targets on two agreeing matches (local 41×41 rehearsal: 9/9 vs `neon_v4` 8/9; one server run, `1934e0c44cfd` on 41×41: `10.0/10`, tour not triggered; see [`docs/REHEARSAL_20261209.md`](../docs/REHEARSAL_20261209.md)). Other profiles: `neon | neon_v2 | neon_v3` (history), `v1 | v1p | v1t | v2` (midterm).
 - **`--size auto|N`.** The default `auto` builds at 51, tests candidate odd sizes `21..49` directly on the full canvas (`build_map.infer_size`), and picks the smallest size whose observed outer border is ≥ 95 % wall (≥ max(8, 20 %) observed) with ≤ 2 known cells outside (spawn is always maze cell (13, 1)). It logs `auto size: ... -> maze size SxS`. `--size N` is an explicit override. The same flag works on `build_map.py`, `sim_dry.py` and `run_local_grid.py`.
 - **Offline is the default.** `--prepare-only` and `--online-approved` cannot be combined. The online run is refused, before any session opens, if a hard map-quality check fails (`--allow-bad-map` overrides). In `quality.py`, when RootSIFT visually refines the goal (`refined=True`, `vis_inliers ≥ 40`, `vis_shift_cm < 2.0`), `goal_cost ∈ (1.0, 2.5]` (if `margin ≥ 1.2`) or geometric `goal_margin < 1.2` (if `goal_cost ≤ 1.0`) is downgraded from hard FAIL to WARN; unverified goals remain hard FAIL.
 - **Cache.** `cache/<CHALLENGE_ID>/` is keyed on the build parameters (size mode, passes, clean) and the sha256 of `target.jpg` and each `data_info.json`. A mismatch triggers a rebuild, and the old map is kept as `gridnav-map.stale.npz`. The map is published only after the goal is found.

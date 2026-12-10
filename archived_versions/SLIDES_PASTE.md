@@ -1,3 +1,5 @@
+[← Main Report (`neon_v6`)](../README.md) · [All Archived Versions](README.md)
+
 # Slide text, ready to paste (7-slide template + continuations)
 
 Paste each block into the matching box of the course template. Keep the template's titles,

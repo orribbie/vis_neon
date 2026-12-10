@@ -1,3 +1,5 @@
+[← Main Report (`neon_v6`)](../../README.md) · [All Archived Versions](../README.md)
+
 # Version 5 — `neon_v5` (Final Challenge Attempt #2)
 
 **Full source branch:** [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (commit [`5d7e781`](https://github.com/orribbie/vis_neon/commit/5d7e781988dc66481ac367afb60b8f5133e35c5b), branched from [`v4.0-neon-v4`](https://github.com/orribbie/vis_neon/tree/e1ffeb2) / `e1ffeb2`)  
@@ -76,4 +78,4 @@ git diff e1ffeb2..5d7e781 -- source/gridnav/
 git checkout neon_v5-wip
 ```
 
-See also: [`versions/v4_neon_v4/README.md`](../v4_neon_v4/README.md) · [`versions/v6_neon_v6/README.md`](../v6_neon_v6/README.md) · [`docs/VERSIONS.md`](../../docs/VERSIONS.md) · [`docs/RESULTS.md`](../../docs/RESULTS.md) · [main README](../../README.md)
+See also: [`v4_neon_v4/README.md`](../v4_neon_v4/README.md) · [`v5_5_dev_ablation/README.md`](../v5_5_dev_ablation/README.md) · [All Archived Versions](../README.md) · [`docs/VERSIONS.md`](../../docs/VERSIONS.md) · [`docs/RESULTS.md`](../../docs/RESULTS.md) · [Main Report (`neon_v6`)](../../README.md)

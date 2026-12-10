@@ -1,0 +1,20 @@
+{
+  "profile": "neon_v6",
+  "dataset": "/home/thor3/neer_perc/vis_neon/data/bench-approaches-s202-r3-c3",
+  "seed": 202,
+  "status": "checkin",
+  "points": 10.0,
+  "spl": 1.0,
+  "ticks": 642,
+  "ref_ticks": 886,
+  "plan_ticks": 537,
+  "distance_m": 0.002717859227374998,
+  "dist_mm": 2.72,
+  "dist_cm": 0.272,
+  "head_deg": 0.29,
+  "think_s": 6.38,
+  "mean_ms": 9.93,
+  "p95_ms": 45.35,
+  "max_ms": 55.9,
+  "build_s": 68.46
+}

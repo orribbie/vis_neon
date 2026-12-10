@@ -1,3 +1,5 @@
+[← Back to Main Report (`neon_v6`)](../README.md) · [Archived Versions](../archived_versions/README.md)
+
 # Code Map — Direct Function & Module Index
 
 This document maps every conceptual component of **`vis_neon`** ([`https://github.com/orribbie/vis_neon`](https://github.com/orribbie/vis_neon)) directly to its source file and line anchors so reviewers, teammates, and course graders can jump straight to any function implementation (see [Section 5](#5-neon_v6-check-in-pipeline-sourcegridnavagentpy-2026-12-09) for `neon_v6`'s terminal consensus, DVO restart, calibration, and fine-docking additions).
@@ -22,16 +24,16 @@ This document maps every conceptual component of **`vis_neon`** ([`https://githu
 All `main` profiles live cleanly side by side in [`PROFILES`](../source/gridnav/agent.py#L44-L210):
 
 - **`"v1"`, `"v1p"`, `"v1t"`, `"v2"` (early midterm presets):** [`source/gridnav/agent.py#L45-L66`](../source/gridnav/agent.py#L45-L66)
-- **`"neon"` (v1):** [`source/gridnav/agent.py#L70-L75`](../source/gridnav/agent.py#L70-L75) → [`versions/v1_neon/README.md`](../versions/v1_neon/README.md)
-- **`"neon_v2"` (v2):** [`source/gridnav/agent.py#L80-L89`](../source/gridnav/agent.py#L80-L89) → [`versions/v2_neon_v2/README.md`](../versions/v2_neon_v2/README.md)
-- **`"neon_v3"` (v3):** [`source/gridnav/agent.py#L93-L102`](../source/gridnav/agent.py#L93-L102) → [`versions/v3_neon_v3/README.md`](../versions/v3_neon_v3/README.md)
-- **`"neon_v4"` (v4, Final Attempt #1):** [`source/gridnav/agent.py#L107-L119`](../source/gridnav/agent.py#L107-L119) → [`versions/v4_neon_v4/README.md`](../versions/v4_neon_v4/README.md)
-- **`"neon_v5"` (Final Attempt #2, separate branch):** branch [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (`5d7e781`) → [`versions/v5_neon_v5/README.md`](../versions/v5_neon_v5/README.md)
+- **`"neon"` (v1):** [`source/gridnav/agent.py#L70-L75`](../source/gridnav/agent.py#L70-L75) → [`archived_versions/v1_neon/README.md`](../archived_versions/v1_neon/README.md)
+- **`"neon_v2"` (v2):** [`source/gridnav/agent.py#L80-L89`](../source/gridnav/agent.py#L80-L89) → [`archived_versions/v2_neon_v2/README.md`](../archived_versions/v2_neon_v2/README.md)
+- **`"neon_v3"` (v3):** [`source/gridnav/agent.py#L93-L102`](../source/gridnav/agent.py#L93-L102) → [`archived_versions/v3_neon_v3/README.md`](../archived_versions/v3_neon_v3/README.md)
+- **`"neon_v4"` (v4, Final Attempt #1):** [`source/gridnav/agent.py#L107-L119`](../source/gridnav/agent.py#L107-L119) → [`archived_versions/v4_neon_v4/README.md`](../archived_versions/v4_neon_v4/README.md)
+- **`"neon_v5"` (Final Attempt #2, separate branch):** branch [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (`5d7e781`) → [`archived_versions/v5_neon_v5/README.md`](../archived_versions/v5_neon_v5/README.md)
 - **`"opus_v5"` (dev ablation — in-place confirm moves + SPL guard):** [`source/gridnav/agent.py#L136-L138`](../source/gridnav/agent.py#L136-L138)
 - **`"opus_v6"` (dev ablation — lattice goal-photo tour on wrong maps):** [`source/gridnav/agent.py#L153`](../source/gridnav/agent.py#L153)
 - **`"opus_v7"` (dev ablation — DVO + RootSIFT consensus & stepped tolerances):** [`source/gridnav/agent.py#L172-L176`](../source/gridnav/agent.py#L172-L176)
 - **`"neon_v5.5"` (dev ablation — + DVO restart & 3-stage fine dock, no calibration; alias `"opus_v8a"`):** [`source/gridnav/agent.py#L205-L210`](../source/gridnav/agent.py#L205-L210)
-- **`"neon_v6"` (selected final pipeline, Attempt #3; alias `"opus_v8"`):** [`source/gridnav/agent.py#L191-L197`](../source/gridnav/agent.py#L191-L197) → [`versions/v6_neon_v6/README.md`](../versions/v6_neon_v6/README.md)
+- **`"neon_v6"` (selected final pipeline, Attempt #3; alias `"opus_v8"`):** [`source/gridnav/agent.py#L191-L197`](../source/gridnav/agent.py#L191-L197) → [Main Report (`README.md`)](../README.md)
 
 ---
 
