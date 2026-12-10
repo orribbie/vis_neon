@@ -14,6 +14,8 @@ runs/
 *.npy
 *.mp4
 *.avi
+# ...except the published replay of the selected final run
+!docs/assets/video/*.mp4
 
 # Compiled binaries (build locally with `make`)
 *.so
