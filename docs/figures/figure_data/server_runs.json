@@ -132,6 +132,17 @@
   "heading_deg": 0.19999533892470908
  },
  {
+  "session": "a5a1f52bde6f",
+  "challenge": "7334034f4eb3",
+  "grid": "31x31",
+  "profile": "neon_v6",
+  "points": 10.0,
+  "spl": 1.0,
+  "steps": 690,
+  "distance_m": 0.0016922698796585924,
+  "heading_deg": 0.6410952451714443
+ },
+ {
   "session": "c02d1accbd6f",
   "challenge": "7334034f4eb3",
   "grid": "31x31",
@@ -186,6 +197,17 @@
   "steps": 580,
   "distance_m": 0.04091856611612818,
   "heading_deg": 1.1971201635111846
+ },
+ {
+  "session": "3628a7743434",
+  "challenge": "d86a8f47a756",
+  "grid": "21x21",
+  "profile": "neon_v6",
+  "points": 10.0,
+  "spl": 1.0,
+  "steps": 359,
+  "distance_m": 0.004319184243164484,
+  "heading_deg": 0.8762589515237033
  },
  {
   "session": "37693b4dac54",

@@ -2,7 +2,7 @@
 
 Code for the NYU ROB-GY 6203 Robot Perception visual navigation challenge. From unposed exploration video, four goal photos and discrete actions (no ground-truth pose, no learned weights), the agent builds a metric map of the maze, finds the goal, drives there and checks in.
 
-The current best pipeline is **`neon_v6`**. On the final challenge (`8869523a7415`, 41×41) it scored **10/10 with SPL 1.0, arriving 3.18 mm from the goal**, against 40.9 mm for `neon_v4`. On the practice mazes it arrived 0.44–0.87 mm from the goal; in 27 paired local runs with ground truth its median arrival was 1.4 mm (`neon_v4`: 7.8 mm).
+The current best pipeline is **`neon_v6`**. On the final challenge (`8869523a7415`, 41×41) it scored **10/10 with SPL 1.0, arriving 3.18 mm from the goal**, against 40.9 mm for `neon_v4`. On the four practice mazes it arrived 0.44–4.32 mm from the goal, closest of all our versions on each; in 27 paired local runs with ground truth its median arrival was 1.4 mm (`neon_v4`: 7.8 mm).
 
 ![Final challenge: the three attempts](docs/assets/neon_v6/fig_final_attempts.png)
 
@@ -91,9 +91,9 @@ Attempt #2 used an experimental `neon_v5` that is not part of this repository; o
 | `neon_v1` | 5 | 4 | 10.2 mm | 3.4–15.2 mm, one 0/10 (goal 0.4 m off) |
 | `neon_v4` | 9 | 9 | 8.5 mm | 6.5–11.6 mm |
 | `neon_v5.5` | 3 | 3 | 0.89 mm | 0.81–1.02 mm |
-| **`neon_v6`** | **3** | **3** | **0.72 mm** | **0.44–0.87 mm** |
+| **`neon_v6`** | **5** | **5** | **0.87 mm** | **0.44–4.32 mm (one run per maze, two on 41×41)** |
 
-Every run is in [results/live_runs_summary.json](results/live_runs_summary.json) (37 rows) and checked against the raw server records by [results/verify_ledger.py](results/verify_ledger.py); per-run tables are in [docs/RESULTS.md](docs/RESULTS.md).
+On the 21×21 and 31×31 mazes the route left too few ticks for the calibration spin, so those two runs docked uncalibrated (4.32 and 1.69 mm). Every run is in [results/live_runs_summary.json](results/live_runs_summary.json) (39 rows) and checked against the raw server records by [results/verify_ledger.py](results/verify_ledger.py); per-run tables are in [docs/RESULTS.md](docs/RESULTS.md).
 
 ### Local paired test with ground truth
 
@@ -132,7 +132,7 @@ The same 9 unseen 41×41 mazes × 3 motion-noise seeds, rebuilt from scratch by 
 | `neon_v4` | `neon_v4` | 5 mm C99 micro-dock, Kalman goal filter, 360° relocalisation, vectorised perception | 10/10 runs at 10/10, median 8.5 mm; final #1 40.9 mm |
 | `neon_v5` | not in this repo | separate experimental servo (attempt #2) | final #2 3.59 mm |
 | `neon_v5.5` | `neon_v5.5` (dev name `opus_v8a`) | photo agreement, DVO restart, fine docking | 3/3, 0.81–1.02 mm |
-| **`neon_v6`** | **`neon_v6`** (dev name `opus_v8`) | **+ 4-photo calibration, corrective steps, budget-aware relax** | **3/3 practice 0.44–0.87 mm; final #3 3.18 mm** |
+| **`neon_v6`** | **`neon_v6`** (dev name `opus_v8`) | **+ 4-photo calibration, corrective steps, budget-aware relax** | **5/5 practice 0.44–4.32 mm; final #3 3.18 mm** |
 
 The intermediate profiles `opus_v5` (in-place confirm moves), `opus_v6` (goal-photo tour on wrong maps) and `opus_v7` (photo agreement and stepped tolerance) are kept for the ablations above. The development names `opus_v8` and `opus_v8a` remain as aliases so the run records of 2026-12-09 still resolve. Details: [docs/VERSIONS.md](docs/VERSIONS.md), and the v1–v4 write-up in [docs/README_v1_v4.md](docs/README_v1_v4.md).
 

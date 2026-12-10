@@ -69,4 +69,4 @@ Both keep `neon_v4`'s map, goal localization, planner and tracker, and change on
 
 Tried and dropped (local medians): fixed 5 mm target without stages (one bad tail), choosing moves by predicted outcome (2.15 mm), stricter fine-docking entry/exit 8/12 mm (2.64 mm), calibration without a tick budget (2.35 mm), a last-resort check-in at 97% of the reference (checked in 2–4 cm off where the map's reference was too short).
 
-Server: `neon_v5.5` 0.81 / 1.02 mm (41×41), 0.89 mm (51×51); `neon_v6` 0.87 / 0.72 mm (41×41), 0.44 mm (51×51), and final attempt #3 3.18 mm.
+Server: `neon_v5.5` 0.81 / 1.02 mm (41×41), 0.89 mm (51×51); `neon_v6` 4.32 mm (21×21), 1.69 mm (31×31), 0.87 / 0.72 mm (41×41), 0.44 mm (51×51), and final attempt #3 3.18 mm. On 21×21 and 31×31 the route left too few ticks for the calibration spin.

@@ -89,7 +89,7 @@ for r in runs:
     if r["profile"] == "neon_v6" and r["grid"] in grids:
         gi = grids.index(r["grid"])
         ax.text(gi + 0.30, 1000 * r["distance_m"], f"{1000 * r['distance_m']:.2f} mm", va="center", fontsize=10.5, color=INK)
-ax.set_title("On the practice mazes neon_v6 arrives under 1 mm; neon_v1 and neon_v4 arrive 3-15 mm away", loc="left")
+ax.set_title("neon_v6 arrived closest on every practice maze: 0.44-4.32 mm, vs 6.5-11.6 mm for neon_v4", loc="left")
 ax.grid(axis="x", visible=False)
 save(fig, "fig_practice_server.png")
 

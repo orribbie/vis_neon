@@ -1,6 +1,6 @@
 # Complete Results Ledger (`neon_vis`)
 
-All numbers below are backed by machine-readable logs (37 server runs as of 2026-12-09, checked by [`results/verify_ledger.py`](../results/verify_ledger.py)) in [`results/live_runs_summary.json`](../results/live_runs_summary.json) and [`results/approaches_benchmark.json`](../results/approaches_benchmark.json).
+All numbers below are backed by machine-readable logs (39 server runs as of 2026-12-09, checked by [`results/verify_ledger.py`](../results/verify_ledger.py)) in [`results/live_runs_summary.json`](../results/live_runs_summary.json) and [`results/approaches_benchmark.json`](../results/approaches_benchmark.json).
 
 | | |
 |---|---|
@@ -8,7 +8,7 @@ All numbers below are backed by machine-readable logs (37 server runs as of 2026
 
 ---
 
-## 0. 2026-12-09: final challenge and `neon_v6` (12 server runs)
+## 0. 2026-12-09: final challenge and `neon_v6` (14 server runs)
 
 Final challenge `8869523a7415` (41×41, 3 attempts per team) and the practice runs that validated `neon_v5.5` and `neon_v6`. `*` marks the selected run. Profiles are listed under their report names; the ledger keeps the development name in `profile_as_run` (`opus_v8` → `neon_v6`, `opus_v8a` → `neon_v5.5`). Attempt #2 (`de7781b5b449`) used an experimental `neon_v5` that is not in this repository, so only its server record is listed.
 
@@ -26,6 +26,8 @@ Final challenge `8869523a7415` (41×41, 3 attempts per team) and the practice ru
 | 22:40 | 41x41 Large | `neon_v5.5` | `1decf4f24414` | 10/10 | 1.000 | 593 | 1.02 mm | 1.44° |
 | 22:40 | 41x41 Large | `neon_v6` | `05463103e6a2` | 10/10 | 1.000 | 730 | 0.72 mm | 0.14° |
 | 22:43 | 41x41 Final | **`neon_v6`** | `30f7986ee19c`* | 10/10 | 1.000 | 698 | 3.18 mm | 1.34° |
+| 23:49 | 21x21 Small | `neon_v6` | `3628a7743434` | 10/10 | 1.000 | 359 | 4.32 mm | 0.88° |
+| 23:50 | 31x31 Midterm | `neon_v6` | `a5a1f52bde6f` | 10/10 | 1.000 | 690 | 1.69 mm | 0.64° |
 
 Local paired test (9 unseen 41×41 mazes × 3 noise seeds, ground truth from the simulator): median arrival `neon_v4` baseline 7.83 mm, + photo agreement 5.29 mm, `neon_v5.5` 2.01 mm, `neon_v6` 1.37 mm (33% under 1 mm). Figures and analysis: [README](../README.md#results); data: [`docs/figures/figure_data/`](figures/figure_data/).
 
