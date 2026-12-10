@@ -13,7 +13,7 @@ Versions **`v1`–`v4`**, **`neon_v5.5`** (`opus_v8a`), and **`neon_v6`** (`opus
 | **#2** | `neon_v5` | `de7781b5b449` | Tag [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) ([`v5_neon_v5`](../archived_versions/v5_neon_v5/README.md)) | `10.0/10` | `1.000` | `807` | `3.59 mm` | `0.40°` | Subpixel edges + `direct_se2_vo_v5` + `pnp_se2_target` |
 | **#3\*** | **`neon_v6`** | **`30f7986ee19c*`** | `main` ([`README.md`](../README.md)) | **`10.0/10`** | **`1.000`** | **`698`** | **`3.18 mm`** | `1.34°` | Selected best · dev alias `opus_v8` · `9.15 s` think |
 
-![Distinct Approaches, 5-Tick VO Paradigms, and Live 51x51 Evolution](assets/report_fig2_approaches_and_evolution.png)
+![Distinct paradigms, 5-tick offline VO and live 51x51 evolution (v1 to neon_v6)](assets/report/fig_s9_benchmarks_v6.png)
 
 ---
 

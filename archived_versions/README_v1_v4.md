@@ -20,7 +20,6 @@ Fully autonomous monocular visual navigation stack built for the **NYU ROB-GY 62
 | **[Function-by-Function Code Map](../docs/CODE_MAP.md)** | Direct clickable `#L...` links to every module, class, and function in `source/gridnav/` and `source/` |
 | **[Version Evolution (`v1 → v4`)](../docs/VERSIONS.md)** | Architectural deltas, parameter profiles, and ablation evidence across all four versions |
 | **[Complete Results Ledger](../docs/RESULTS.md)** | All 24 live server sessions (`neon_v4` 8/8 at `10.0/10`, `opus_v6` 1/1), 48-ep Paired CRN, 4-maze unseen RGB gauntlet, and 3-paradigm benchmark |
-| **[Mock Final Report (`51×51`)](FINAL_REPORT_MOCK.md)** | Rubric-aligned ROB-GY 6203 final report with failure analyses and high-DPI figures |
 | **[Interactive HTML Explorer](../docs/vis_neon_explorer.html)** | Self-contained 5-tab interactive explorer (16 live trajectories, 8-algorithm encyclopedia, 6 interactive labs) |
 | **[Machine-Readable Results](../results/)** | Verified JSON logs: [`live_runs_summary.json`](../results/live_runs_summary.json) & [`approaches_benchmark.json`](../results/approaches_benchmark.json) |
 
@@ -107,7 +106,6 @@ neon_vis/
 │   ├── CODE_MAP.md                     # Complete file & function reference with clickable GitHub #L links
 │   ├── VERSIONS.md                     # Detailed v1 -> v2 -> v3 -> v4 evolution & ablation guide
 │   ├── RESULTS.md                      # Complete live (24 runs) + offline benchmark results
-│   ├── FINAL_REPORT_MOCK.md            # Mock ROB-GY 6203 Final Report (51x51 challenge)
 │   ├── vis_neon_explorer.html          # Self-contained 5-tab interactive explorer
 │   └── assets/                         # High-DPI maps, benchmark charts, and failure-analysis figures
 ├── versions/

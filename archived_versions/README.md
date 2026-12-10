@@ -21,8 +21,6 @@ See [`docs/VERSIONS.md`](../docs/VERSIONS.md) for the consolidated architecture 
 ## Archived Early Documents
 
 - [`README_v1_v4.md`](README_v1_v4.md) — archived top-level README from the `v1`–`v4` release (superseded by [`../README.md`](../README.md))
-- [`FINAL_REPORT_MOCK.md`](FINAL_REPORT_MOCK.md) — early mock report written on the `51×51` practice maze prior to final release
-- [`SLIDES_PASTE.md`](SLIDES_PASTE.md) — legacy slide-text staging notes from the `v4` report draft
 
 ## Alternative Paradigms & Unused Prototypes
 
