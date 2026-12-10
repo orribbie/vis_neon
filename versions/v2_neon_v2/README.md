@@ -65,4 +65,4 @@ python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon
 python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon_v2 --online-approved  # ONE counted attempt; explicit approval only
 ```
 
-Run `make` first. See the [main README](../../README.md#2-run-on-a-challenge) for data placement, `--size`, caching and the approval rule.
+Run `make` first. See the [main README](../../README.md#reproduce) for data placement, `--size`, caching and the approval rule.

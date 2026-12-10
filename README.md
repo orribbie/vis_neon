@@ -1,19 +1,30 @@
-# `neon_vis`: monocular visual navigation with millimetre photo docking
+# `vis_neon`: monocular visual navigation with millimetre photo docking
 
-Code for the NYU ROB-GY 6203 Robot Perception visual navigation challenge. From unposed exploration video, four goal photos and discrete actions (no ground-truth pose, no learned weights), the agent builds a metric map of the maze, finds the goal, drives there and checks in.
+Repository: [`https://github.com/orribbie/vis_neon`](https://github.com/orribbie/vis_neon) *(earlier release tag `v4.0-neon-v4` / `neon_vis`)*.
 
-The current best pipeline is **`neon_v6`**. On the final challenge (`8869523a7415`, 41×41) it scored **10/10 with SPL 1.0, arriving 3.18 mm from the goal**, against 40.9 mm for `neon_v4`. On the four practice mazes it arrived 0.44–4.32 mm from the goal, closest of all our versions on each; in 27 paired local runs with ground truth its median arrival was 1.4 mm (`neon_v4`: 7.8 mm).
+Code for the NYU ROB-GY 6203 Robot Perception visual navigation challenge (Team `neer`). From unposed exploration video, four goal photos and discrete actions (no ground-truth pose, no learned weights), the agent builds a metric map of the maze, finds the goal, drives there and checks in.
+
+The selected final pipeline is **`neon_v6`**. On the final challenge (`8869523a7415`, 41×41) it scored **10/10 with SPL 1.000, arriving 3.18 mm (`0.003185 m`) from the goal** (`698` steps, `1.34°`, `9.15 s` think, **Rank #6/20**), against `40.92 mm` for `neon_v4` (`12.85×` closer) and `3.59 mm` for `neon_v5`. On the four practice mazes it arrived `0.44–4.32 mm` from the goal, closest of all our versions on each (`21×21: 4.32 mm`, `31×31: 1.69 mm`, `41×41: 0.72 mm`, `51×51: 0.44 mm`); in 27 paired local runs with ground truth its median arrival was `1.37 mm` (`neon_v4`: `7.83 mm`).
+
+### Final Challenge Nomenclature (`8869523a7415`, 41×41, 3/3 attempts)
+
+| Attempt | Report Name | Session ID | Source / Notes | Server Result |
+|---|---|---|---|---|
+| **#1** | `neon_v4` | `ebd92e8dfadf` | `PROFILES["neon_v4"]` on `main` ([`versions/v4_neon_v4`](versions/v4_neon_v4/README.md)) | `10.0/10`, `SPL 1.000`, `580` steps, `40.92 mm`, `1.20°` |
+| **#2** | `neon_v5` | `de7781b5b449` | Preserved on branch [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (`5d7e781`); summary in [`versions/v5_neon_v5`](versions/v5_neon_v5/README.md) | `10.0/10`, `SPL 1.000`, `807` steps, `3.59 mm`, `0.40°` |
+| **#3 (selected\*)** | **`neon_v6`** | **`30f7986ee19c*`** | `PROFILES["neon_v6"]` on `main`, executed under dev alias `opus_v8` (byte-identical) ([`versions/v6_neon_v6`](versions/v6_neon_v6/README.md)) | **`10.0/10`, `SPL 1.000`, `698` steps, `3.18 mm`, `1.34°`, `9.15 s` think · Rank #6/20** |
 
 ![Final challenge: the three attempts](docs/assets/neon_v6/fig_final_attempts.png)
 
 | | |
 |---|---|
-| [How neon_v6 works](#the-best-method-neon_v6) | flow diagram and the four additions over `neon_v4` |
-| [Results](#results) | final challenge, practice server runs, local paired test |
+| [How `neon_v6` works](#the-best-method-neon_v6) | flow diagram and the four additions over `neon_v4` |
+| [Results](#results) | final challenge, practice server runs (39-run ledger in [docs/RESULTS.md](docs/RESULTS.md)), local paired test |
 | [Failure analysis](#failure-analysis) | what limited each final attempt, with evidence |
-| [Version history](#version-history) | `neon_v1` to `neon_v6`; the v1–v4 write-up is in [docs/README_v1_v4.md](docs/README_v1_v4.md) |
+| [Version history](#version-history) | `v1` to `v6` ([`docs/VERSIONS.md`](docs/VERSIONS.md)); archived v1–v4 README in [docs/README_v1_v4.md](docs/README_v1_v4.md) |
+| [Additional dev & practice methods](#additional-dev-and-practice-grid-methods) | VLAD baseline, topological `VisualMap`, intermediate `opus_v5`–`v7` / `neon_v5.5` ablations, and unused prototypes |
 | [Reproduce](#reproduce) | build, prepare, run, local tests, figures |
-| [Code map](#code-map) and [references](#references) | where each function lives, and what it builds on |
+| [Code map](#code-map) and [references](#references) | where each function lives ([docs/CODE_MAP.md](docs/CODE_MAP.md)), and what it builds on |
 
 ---
 
@@ -75,10 +86,10 @@ Most of the remaining estimate error is a fixed offset that depends on the goal 
 | Attempt | Pipeline | Session | Score | SPL | Steps | Distance | Heading |
 |---|---|---|---:|---:|---:|---:|---:|
 | #1 | `neon_v4` | `ebd92e8dfadf` | 10/10 | 1.000 | 580 | 40.92 mm | 1.20° |
-| #2 | `neon_v5` (see note) | `de7781b5b449` | 10/10 | 1.000 | 807 | 3.59 mm | 0.40° |
-| **#3 (selected)** | **`neon_v6`** | **`30f7986ee19c`** | **10/10** | **1.000** | **698** | **3.18 mm** | **1.34°** |
+| #2 | `neon_v5` ([summary](versions/v5_neon_v5/README.md)) | `de7781b5b449` | 10/10 | 1.000 | 807 | 3.59 mm | 0.40° |
+| **#3 (selected)** | **`neon_v6`** ([summary](versions/v6_neon_v6/README.md)) | **`30f7986ee19c*`** | **10/10** | **1.000** | **698** | **3.18 mm** | **1.34°** |
 
-Attempt #2 used an experimental `neon_v5` that is not part of this repository; only its server record is listed. Teams are ranked by points, then SPL, then distance; at the time of the run #3 placed 6th of 13 (positions 1–5: 0.12, 0.56, 0.58, 1.55 and 2.75 mm).
+Attempt #2 used `neon_v5` (subpixel wall edges, `direct_se2_vo_v5`, and zero-seed `pnp_se2_target`); its full source is preserved on branch [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (`5d7e781`) and summarized in [versions/v5_neon_v5/README.md](versions/v5_neon_v5/README.md) (only its server record is in `results/live_runs_summary.json`). Attempt #3 (`30f7986ee19c*`, `job_id: eb4265e0-e193-4fce-9984-b8e44e235064`, raw `distance_m = 0.0031845 m`, rounded `0.003185 m` in the ledger, `9.15 s` think time) ran under dev alias `opus_v8`, which maps directly to `PROFILES["neon_v6"]`. Teams are ranked by points, then SPL, then arrival distance; #3 placed **Rank #6 of 20** on the final leaderboard (6th of 13 at submission time; positions 1–5 then: 0.12, 0.56, 0.58, 1.55 and 2.75 mm).
 
 ![Final map and the driven path of attempt #3](docs/assets/neon_v6/fig_final_map_path.png)
 
@@ -124,17 +135,34 @@ The same 9 unseen 41×41 mazes × 3 motion-noise seeds, rebuilt from scratch by 
 
 ## Version history
 
-| Version | Profile | What changed | Server result |
-|---|---|---|---|
-| `neon_v1` | `neon` | wall-edge depth scan, lattice SLAM, weighted A*, RootSIFT servo | 4/5 at 10/10, median 10.2 mm |
-| `neon_v2` | `neon_v2` | wall-centring planner, cross-track steering, error-weighted servo | 6/6 |
-| `neon_v3` | `neon_v3` | C99 exact A*, cross-height DVO-SE2 servo | 4/4 |
-| `neon_v4` | `neon_v4` | 5 mm C99 micro-dock, Kalman goal filter, 360° relocalisation, vectorised perception | 10/10 runs at 10/10, median 8.5 mm; final #1 40.9 mm |
-| `neon_v5` | not in this repo | separate experimental servo (attempt #2) | final #2 3.59 mm |
-| `neon_v5.5` | `neon_v5.5` (dev name `opus_v8a`) | photo agreement, DVO restart, fine docking | 3/3, 0.81–1.02 mm |
-| **`neon_v6`** | **`neon_v6`** (dev name `opus_v8`) | **+ 4-photo calibration, corrective steps, budget-aware relax** | **5/5 practice 0.44–4.32 mm; final #3 3.18 mm** |
+| Version | Profile | What changed | Server result | Notes |
+|---|---|---|---|---|
+| `neon_v1` | `neon` | wall-edge depth scan, lattice SLAM, weighted A\*, RootSIFT servo | 4/5 at 10/10, median 10.2 mm | [`v1_neon`](versions/v1_neon/README.md) |
+| `neon_v2` | `neon_v2` | wall-centring planner, cross-track steering, error-weighted servo | 6/6 | [`v2_neon_v2`](versions/v2_neon_v2/README.md) |
+| `neon_v3` | `neon_v3` | C99 exact A\*, cross-height DVO-SE2 servo | 4/4 | [`v3_neon_v3`](versions/v3_neon_v3/README.md) |
+| `neon_v4` | `neon_v4` | 5 mm C99 micro-dock, Kalman goal filter, 360° relocalisation, vectorised perception | 9/9 practice at 10/10 (median 8.5 mm); final #1 40.92 mm | [`v4_neon_v4`](versions/v4_neon_v4/README.md) |
+| `neon_v5` | `neon_v5` (branch [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip)) | 50%-alpha subpixel edges, `direct_se2_vo_v5`, zero-seed `pnp_se2_target`, 3 mm micro-dock | 41×41 dev 4.41 mm; final #2 3.59 mm | [`v5_neon_v5`](versions/v5_neon_v5/README.md) |
+| `neon_v5.5` | `neon_v5.5` (dev alias `opus_v8a`) | photo agreement, DVO restart, 3-stage fine docking (no calibration) | 3/3 practice, 0.81–1.02 mm | [`agent.py#L205`](source/gridnav/agent.py#L205-L207) |
+| **`neon_v6`** | **`neon_v6`** (dev alias `opus_v8`) | **+ 4-photo calibration, corrective steps, budget-aware relax** | **5/5 practice 0.44–4.32 mm; final #3 3.18 mm** | [`v6_neon_v6`](versions/v6_neon_v6/README.md) |
 
-The intermediate profiles `opus_v5` (in-place confirm moves), `opus_v6` (goal-photo tour on wrong maps) and `opus_v7` (photo agreement and stepped tolerance) are kept for the ablations above. The development names `opus_v8` and `opus_v8a` remain as aliases so the run records of 2026-12-09 still resolve. Details: [docs/VERSIONS.md](docs/VERSIONS.md), and the v1–v4 write-up in [docs/README_v1_v4.md](docs/README_v1_v4.md).
+The development names `opus_v8` (`neon_v6`) and `opus_v8a` (`neon_v5.5`) remain as aliases in [`source/gridnav/agent.py#L209-L210`](source/gridnav/agent.py#L209-L210) so the run records of 2026-12-09 still resolve. Details: [docs/VERSIONS.md](docs/VERSIONS.md), and the archived v1–v4 write-up in [docs/README_v1_v4.md](docs/README_v1_v4.md).
+
+---
+
+## Additional dev and practice-grid methods
+
+Beyond the selected `neon_v6` final pipeline, this repository preserves all alternative paradigms, intermediate ablations, and unused prototypes explored during development:
+
+| Category | Paths / Symbols | Role & Status |
+|---|---|---|
+| **Versioned metric controllers (`v1`–`v6`)** | [`versions/v1_neon`](versions/v1_neon/README.md), [`v2_neon_v2`](versions/v2_neon_v2/README.md), [`v3_neon_v3`](versions/v3_neon_v3/README.md), [`v4_neon_v4`](versions/v4_neon_v4/README.md), [`v5_neon_v5`](versions/v5_neon_v5/README.md) (branch [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip), `5d7e781`), [`v6_neon_v6`](versions/v6_neon_v6/README.md) | Full server-tested lineage across `21×21`–`51×51` mazes and Final `8869523a7415`. |
+| **Intermediate profiles & aliases** | [`source/gridnav/agent.py#L44-L210`](source/gridnav/agent.py#L44-L210) (`v1`, `v1p`, `v1t`, `v2`, `opus_v5`, `opus_v6`, `opus_v7`, `neon_v5.5` / `opus_v8a`, `opus_v8` → `neon_v6`) | Early midterm presets (`v1`–`v2`), in-place confirm moves (`opus_v5`), lattice goal-photo tour on wrong maps (`opus_v6`), photo agreement + stepped tolerances (`opus_v7`), and uncalibrated fine docking (`neon_v5.5`). |
+| **Approach 1 — Course VLAD baseline** | [`source/vlad.py`](source/vlad.py), [`source/baseline_agent.py`](source/baseline_agent.py) | RootSIFT + VLAD global image retrieval baseline benchmarked against `gridnav` (`0/10` on the `31×31` head-to-head; see [docs/RESULTS.md](docs/RESULTS.md#2-three-paradigm-distinct-approach-benchmark-sourcegridnavbenchmark_approachespy)). |
+| **Approach 2 — Topological keyframe graph** | [`source/visual_map.py`](source/visual_map.py), [`source/visual_map_refine.py`](source/visual_map_refine.py), [`source/visual_shortcuts.py`](source/visual_shortcuts.py), [`source/autonomous_agent.py`](source/autonomous_agent.py) | Sparse pose-free visual keyframe graph + RootSIFT servo (`0/10` on the `31×31` head-to-head; shares [`source/wall_localization.py`](source/wall_localization.py)). |
+| **Legacy / benchmarked VO prototypes** | [`source/gridnav/vo.py`](source/gridnav/vo.py), [`vo_v2.py : features / relative_motion / hybrid_dvo_vo`](source/gridnav/vo_v2.py#L96) | Offline 5-tick VO ablation methods (`ORB`, bucketed ORB/KLT + MSAC, hybrid `ORB+DVO`); not called at runtime by `neon_v6`. |
+| **Unused / manual-only map & control prototypes** | [`source/gridnav/pgo.py`](source/gridnav/pgo.py), [`source/gridnav/complete_map.py`](source/gridnav/complete_map.py), [`agent.py : _micro_dock_plan / _mpc_follow`](source/gridnav/agent.py#L982), [`source/my_agent.py`](source/my_agent.py) | **Not called** during scored `neon_v6` runs: unused GNC/DCS SE(2) pose-graph optimizer (`pgo.py`), manual-only VLAD segment map repair (`complete_map.py`), unused MPC/micro-dock helpers, and standalone image-agent draft (`my_agent.py`). |
+| **Experimental RL prototype** | [`source/rl/env.py`](source/rl/env.py), [`models.py`](source/rl/models.py), [`train.py`](source/rl/train.py), [`play.py`](source/rl/play.py) | **Not used** in any submission: experimental Gymnasium + `skrl` PPO wrapper on the local simulator. |
+| **Benchmark & audit scripts** | [`benchmark_approaches.py`](source/gridnav/benchmark_approaches.py), [`benchmark_neon.py`](source/gridnav/benchmark_neon.py), [`rgb_gauntlet.py`](source/gridnav/rgb_gauntlet.py), [`run_local_grid.py`](source/gridnav/run_local_grid.py), [`run_local_rehearsal.py`](source/gridnav/run_local_rehearsal.py), [`sim_dry.py`](source/gridnav/sim_dry.py) | 3-paradigm comparison, 48-episode CRN stress gauntlet, 4-maze unseen-RGB known-occupancy gauntlet, and local ground-truth rehearsal. |
 
 ---
 
@@ -155,8 +183,10 @@ python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon
 A scored attempt (one per explicit approval; frames and `run-video.mp4` are saved in the run folder):
 
 ```bash
-python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon_v6 --online-approved
+make && python source/gridnav/run_challenge.py --challenge 8869523a7415 --profile neon_v6 --online-approved
 ```
+
+Replace `8869523a7415` with any `<CHALLENGE_ID>` to run on another challenge.
 
 Local test on a generated maze with ground truth (no network):
 
@@ -202,4 +232,4 @@ The full function-by-function map is [docs/CODE_MAP.md](docs/CODE_MAP.md).
 
 ## Credits and AI tools
 
-`neon_v1`–`neon_v4` and the experimental `neon_v5` were developed with the Antigravity AI assistant, as declared in the team's earlier report. `neon_v5.5`, `neon_v6`, the map-build and quality-gate fixes in this branch, the run-video recorder, the local ground-truth test harness, the figures and this README were developed with Claude (Claude Code). All server runs were made by the team with explicit approval for each attempt.
+`neon_v1`–`neon_v4` and `neon_v5` (preserved on branch [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip)) were developed with the Antigravity AI assistant, as declared in the team's earlier report. `neon_v5.5`, `neon_v6`, the map-build and quality-gate fixes on `main`, the run-video recorder, the local ground-truth test harness, the figures and the `neon_v6` documentation were developed with Claude (Claude Code), and repository packaging/version-doc unification for `vis_neon` with Antigravity. All server runs were made by the team with explicit approval for each attempt.

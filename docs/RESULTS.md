@@ -1,6 +1,17 @@
-# Complete Results Ledger (`neon_vis`)
+# Complete Results Ledger (`vis_neon`)
 
+Repository: [`https://github.com/orribbie/vis_neon`](https://github.com/orribbie/vis_neon).  
 All numbers below are backed by machine-readable logs (39 server runs as of 2026-12-09, checked by [`results/verify_ledger.py`](../results/verify_ledger.py)) in [`results/live_runs_summary.json`](../results/live_runs_summary.json) and [`results/approaches_benchmark.json`](../results/approaches_benchmark.json).
+
+### Final Challenge `8869523a7415` Summary (`41×41`, 3/3 attempts)
+
+| Attempt | Pipeline | Session ID | Score | SPL | Steps | Distance | Heading | Think Total | Source |
+|---|---|---|---:|---:|---:|---:|---:|---:|---|
+| #1 | `neon_v4` | `ebd92e8dfadf` | 10.0/10 | 1.000 | 580 | 40.92 mm | 1.20° | 2.98 s | `main` ([`v4_neon_v4`](../versions/v4_neon_v4/README.md)) |
+| #2 | `neon_v5` | `de7781b5b449` | 10.0/10 | 1.000 | 807 | 3.59 mm | 0.40° | — *(server record only)* | Branch [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) ([`v5_neon_v5`](../versions/v5_neon_v5/README.md)) |
+| **#3 (selected\*)** | **`neon_v6`** *(alias `opus_v8`)* | **`30f7986ee19c*`** | **10.0/10** | **1.000** | **698** | **3.18 mm** | **1.34°** | **9.15 s** | `main` ([`v6_neon_v6`](../versions/v6_neon_v6/README.md)) · **Rank #6/20** |
+
+Raw server `distance_m` for selected run `30f7986ee19c*` (`job_id: eb4265e0-e193-4fce-9984-b8e44e235064`) is `0.0031845187 m` (`3.18 mm`; stored rounded to 6 decimals as `0.003185 m` in `results/live_runs_summary.json`).
 
 | | |
 |---|---|
@@ -10,7 +21,7 @@ All numbers below are backed by machine-readable logs (39 server runs as of 2026
 
 ## 0. 2026-12-09: final challenge and `neon_v6` (14 server runs)
 
-Final challenge `8869523a7415` (41×41, 3 attempts per team) and the practice runs that validated `neon_v5.5` and `neon_v6`. `*` marks the selected run. Profiles are listed under their report names; the ledger keeps the development name in `profile_as_run` (`opus_v8` → `neon_v6`, `opus_v8a` → `neon_v5.5`). Attempt #2 (`de7781b5b449`) used an experimental `neon_v5` that is not in this repository, so only its server record is listed.
+Final challenge `8869523a7415` (41×41, 3 attempts per team) and the practice runs that validated `neon_v5.5` and `neon_v6`. `*` marks the selected run (`Rank #6/20`). Profiles are listed under their report names; the ledger keeps the development name in `profile_as_run` (`opus_v8` → `neon_v6`, `opus_v8a` → `neon_v5.5`, both identical to their `PROFILES[...]` entries on `main`). Attempt #2 (`de7781b5b449`) used `neon_v5`, whose full source is preserved on branch [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (`5d7e781`, documented in [`versions/v5_neon_v5/README.md`](../versions/v5_neon_v5/README.md)); only its server record is stored in `results/live_runs_summary.json` (`external: true`). See [`versions/v6_neon_v6/README.md`](../versions/v6_neon_v6/README.md) for the full per-run `neon_v6` breakdown.
 
 | Time | Maze | Pipeline | Session | Score | SPL | Steps | Distance | Heading |
 |---|---|---|---|---:|---:|---:|---:|---:|
