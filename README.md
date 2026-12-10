@@ -10,7 +10,7 @@ Robot Perception Course Project · Final Report: `neer` · Neer Patel (`np3312`)
 |:---:|:---:|:---:|:---:|:---:|
 | **10.0 / 10** | **1.000** | **3.18 mm** · 1.34° | **698** (reference 944) | **9.15 s** |
 
-[**Report (PDF)**](docs/FINAL_REPORT_neon_v6.pdf) · [Versions](#versions) · [Pipeline](#pipeline) · [Method](#method) · [Approaches](#approaches) · [Results](#results) · [Reproduce](#reproduce)
+[**Report (PDF)**](docs/FINAL_REPORT_neon_v6.pdf) · [**Video**](#video) · [Versions](#versions) · [Pipeline](#pipeline) · [Method](#method) · [Approaches](#approaches) · [Results](#results) · [Reproduce](#reproduce)
 
 </div>
 
@@ -49,6 +49,16 @@ Ideas tried and dropped on the way:
 - Greedy moves (`2.15 mm`) and a `97%` exit (`2–4 cm` off on a short reference).
 
 </details>
+
+---
+
+## Video
+
+<a href="docs/assets/video/neon_v6_final_run.mp4"><img src="docs/assets/video/neon_v6_final_run_preview.gif" alt="Replay of the best final run, 30f7986ee19c (neon_v6): camera view, map, distance to goal and actions, ending at a 3.18 mm check-in" width="100%" /></a>
+
+The best final run, `30f7986ee19c*` (`neon_v6`), replayed from its saved log: each frame is the robot's own camera view at that tick, next to the map, the distance to the goal and the action it took. It follows the planned route, steers by the goal photos inside `40 cm` (DVO checked against RootSIFT, `12` restarts), docks in millimetre steps inside `12 mm`, and checks in `3.18 mm` from the goal.
+
+**[Full video: MP4, 42 s, 1280×720](docs/assets/video/neon_v6_final_run.mp4)** · the preview above plays faster.
 
 ---
 
