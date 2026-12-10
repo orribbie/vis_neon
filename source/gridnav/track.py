@@ -66,20 +66,60 @@ def scan_points(scan: Scan, max_depth: float = 2.5, cols=None):
     return q, sigma, u
 
 
-def scan_edges(scan: Scan, max_depth: float = 2.0):
-    """Free wall ends: the near side of depth discontinuities between adjacent columns.
+def scan_edges(scan: Scan, max_depth: float = 2.0, max_gap: int = 1):
+    """Free wall ends: the near side of depth discontinuities between adjacent columns
+    (or separated by up to ``max_gap - 1`` consecutive invalid/NaN columns when ``max_gap > 1``).
 
-    Returns robot-frame edge points (n, 2), the side the wall lies on (+1: wall at
-    larger column index), and the depth."""
+    Returns robot-frame edge points (n, 2) and the side the wall lies on (+1: wall at
+    larger column index)."""
     d = scan.depth
     valid = np.isfinite(d) & (scan.weight > 0)
     sky = ~np.isfinite(scan.top) if scan.top is not None else np.zeros_like(valid)
+    if max_gap > 1 and scan.bottom is not None:
+        sky = sky & ~np.isfinite(scan.bottom)
+    n = len(d)
     pts, sides = [], []
-    for u in range(len(d) - 1):
-        a, b = u, u + 1
-        if valid[a] and (valid[b] or sky[b]):
+    if max_gap <= 1:
+        for u in range(n - 1):
+            a, b = u, u + 1
+            if valid[a] and (valid[b] or sky[b]):
+                near, far, side = a, b, -1
+            elif valid[b] and (valid[a] or sky[a]):
+                near, far, side = b, a, +1
+            else:
+                continue
+            dn = d[near]
+            df = d[far] if valid[far] else np.inf
+            if dn > max_depth or df < dn * 1.15 + 0.06:
+                continue
+            # require the near wall to continue over a few columns (not a speck)
+            rng_ = range(near, near + 4 * side, side) if side > 0 else range(near, near - 4, -1)
+            idx = [i for i in rng_ if 0 <= i < n]
+            if len(idx) < 4 or not all(valid[i] and abs(d[i] - dn) < 0.08 * dn + 0.03 for i in idx):
+                continue
+            slope = -(u + 1 - G.CX) / G.FX
+            pts.append((dn, dn * slope))
+            sides.append(side)
+        return np.asarray(pts, dtype=float).reshape(-1, 2), np.asarray(sides, dtype=int)
+
+    for u in range(n - 1):
+        if not (valid[u] or sky[u]):
+            continue
+        hi_gap = min(int(max_gap), n - 1 - u)
+        b = -1
+        for gap in range(1, hi_gap + 1):
+            cand = u + gap
+            if valid[cand] or sky[cand]:
+                b = cand
+                break
+        if b < 0:
+            continue
+        a = u
+        if valid[a] and valid[b]:
+            near, far, side = (a, b, -1) if d[a] <= d[b] else (b, a, +1)
+        elif valid[a] and sky[b]:
             near, far, side = a, b, -1
-        elif valid[b] and (valid[a] or sky[a]):
+        elif valid[b] and sky[a]:
             near, far, side = b, a, +1
         else:
             continue
@@ -87,12 +127,12 @@ def scan_edges(scan: Scan, max_depth: float = 2.0):
         df = d[far] if valid[far] else np.inf
         if dn > max_depth or df < dn * 1.15 + 0.06:
             continue
-        # require the near wall to continue over a few columns (not a speck)
         rng_ = range(near, near + 4 * side, side) if side > 0 else range(near, near - 4, -1)
-        idx = [i for i in rng_ if 0 <= i < len(d)]
+        idx = [i for i in rng_ if 0 <= i < n]
         if len(idx) < 4 or not all(valid[i] and abs(d[i] - dn) < 0.08 * dn + 0.03 for i in idx):
             continue
-        slope = -(u + 1 - G.CX) / G.FX
+        edge_col = float(near) if side > 0 else float(near + 1)
+        slope = -(edge_col - G.CX) / G.FX
         pts.append((dn, dn * slope))
         sides.append(side)
     return np.asarray(pts, dtype=float).reshape(-1, 2), np.asarray(sides, dtype=int)
@@ -322,9 +362,10 @@ class Tracker:
     """Pose filter: action prediction with process noise, scan update by robust
     point-to-line Gauss-Newton against the lattice or a wall-segment map."""
 
-    def __init__(self, pose, cov=None):
+    def __init__(self, pose, cov=None, wall_half: float = 0.0):
         self.pose = np.array(pose, dtype=float)
         self.cov = np.diag([1e-6, 1e-6, 1e-6]) if cov is None else np.array(cov, float)
+        self.wall_half = float(wall_half)
         self.last = {}
 
     def predict(self, bits: int, repeat: int = 1):
@@ -377,7 +418,8 @@ class Tracker:
         res = None
         for _ in range(iters):
             if isinstance(segs, MapField):
-                r, J, valid, wmul = field_residuals(q, dirs, ok, pose, segs)
+                wh = self.wall_half if self.wall_half > 0.0 else segs.wall_half
+                r, J, valid, wmul = field_residuals(q, dirs, ok, pose, segs, wall_half=wh)
             else:
                 r, J, valid, wmul = residuals(q, dirs, ok, pose, segs)
             z = np.abs(r) / sigma
@@ -388,10 +430,10 @@ class Tracker:
             H = (J * w[:, None]).T @ J + P0inv
             g = (J * w[:, None]).T @ r + P0inv @ dp
             if map_edges is not None:
-                re, Je = edge_map_residuals(map_edges, pose, segs.ends)
+                re, Je, eok = edge_map_residuals(map_edges, pose, segs.ends, return_mask=True)
                 if len(re):
-                    rr_ = np.linalg.norm(map_edges, axis=1)
-                    es = 0.004 + 0.006 * np.minimum(rr_[:len(re)], 3.0)
+                    rr_ = np.linalg.norm(map_edges[eok], axis=1)
+                    es = 0.004 + 0.006 * np.minimum(rr_, 3.0)
                     ze = np.abs(re) / es
                     we = np.where(ze < 2.0, 1.0, 2.0 / np.maximum(ze, 1e-9)) / es**2
                     we[np.abs(re) > 0.03] = 0.0
@@ -613,10 +655,12 @@ def map_endpoints(occ) -> np.ndarray:
     return pts
 
 
-def edge_map_residuals(edges, pose, ends, gate=0.06):
+def edge_map_residuals(edges, pose, ends, gate=0.06, return_mask: bool = False):
     """Bearing residuals of detected wall edges against the nearest map wall end:
     lateral offset of the map end from the edge's viewing ray (metres at its range)."""
     if len(edges) == 0 or len(ends) == 0:
+        if return_mask:
+            return np.zeros(0), np.zeros((0, 3)), np.zeros(len(edges), dtype=bool)
         return np.zeros(0), np.zeros((0, 3))
     c, s = np.cos(pose[2]), np.sin(pose[2])
     P = np.stack([pose[0] + c * edges[:, 0] - s * edges[:, 1], pose[1] + s * edges[:, 0] + c * edges[:, 1]], 1)
@@ -645,6 +689,8 @@ def edge_map_residuals(edges, pose, ends, gate=0.06):
         rp = lateral(pose + dp)
         rp = ((rp / np.maximum(rng, 1e-6) + np.pi) % (2 * np.pi) - np.pi) * rng
         J[:, k] = (rp - r) / h
+    if return_mask:
+        return r, J, ok
     return r, J
 
 
@@ -655,10 +701,12 @@ class MapField:
     wall whose extent covers the point's x (within a margin); likewise for walls along y.
     """
 
-    def __init__(self, occ, res=0.01, margin=0.012, reach=0.25, lattice_fallback: bool = False):
+    def __init__(self, occ, res=0.01, margin=0.012, reach=0.25, lattice_fallback: bool = False,
+                 wall_half: float = 0.0):
         segs = map_segments(occ)
         self.ends = map_endpoints(occ)
         self.lattice_fallback = bool(lattice_fallback)
+        self.wall_half = float(wall_half)
         n = int(round((np.asarray(occ).shape[0] - 1) * G.CELL / res)) + 1
         self.res, self.n = res, n
         self.wall = []
@@ -700,13 +748,17 @@ class MapField:
         return self.wall[o][j, i]
 
 
-def field_residuals(q, dirs, ok, pose, field: MapField):
+def field_residuals(q, dirs, ok, pose, field: MapField, wall_half: float | None = None):
     c, s = np.cos(pose[2]), np.sin(pose[2])
     P = np.stack([pose[0] + c * q[:, 0] - s * q[:, 1], pose[1] + s * q[:, 0] + c * q[:, 1]], 1)
     wd = np.stack([c * dirs[:, 0] - s * dirs[:, 1], s * dirs[:, 0] + c * dirs[:, 1]], 1)
     along_x = np.abs(wd[:, 0]) >= np.abs(wd[:, 1])
     wy = field.lookup(0, P[:, 0], P[:, 1])
     wx = field.lookup(1, P[:, 0], P[:, 1])
+    wh = field.wall_half if wall_half is None else float(wall_half)
+    if wh > 0.0:
+        wy = wy + np.sign(pose[1] - wy) * wh
+        wx = wx + np.sign(pose[0] - wx) * wh
     ry = P[:, 1] - wy
     rx = P[:, 0] - wx
     ay = np.where(np.isfinite(ry), np.abs(ry), np.inf)

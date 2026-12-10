@@ -117,6 +117,29 @@ PROFILES = {
                     use_micro_dock_c=True, visual_target_refine=True,
                     global_recovery=True),
 }
+# Sub-centimetre precision profile (#33-#38): subpixel edge depth + wall half-thickness +
+# vertical wall-end edges, 3-level bucketed zncc/inl15-verified DVO-v5 with zero-seed PnP-SE2
+# recovery & pre-CHECKIN cross-check, view-switch KF inflation, docking-cone-gated tiered
+# relaxation with SPL=1.0 guard, and 3 mm C99 micro-docking (with 5 mm fallback).
+PROFILES["neon_v5"] = dict(
+    PROFILES["neon_v4"],
+    servo_pos_tol=0.0055, servo_yaw_tol=0.034,
+    aim_pos_tol=0.004, aim_yaw_tol=0.032,
+    dock_cone_pos=0.08, dock_cone_yaw=0.65,
+    tight_ticks=45, mid_ticks=75,
+    mid_pos_tol=0.010, mid_aim_pos_tol=0.006,
+    relaxed_pos_tol=0.018, relaxed_aim_pos_tol=0.010,
+    spl_guard_ticks=40,
+    micro_res=0.003, micro_max_nodes=160_000,
+    use_subpixel_obs=True, track_wall_half=G.WALL_HALF,
+    edge_max_gap=3, use_track_edges=True,
+    use_dvo_v5=True, dvo_dz=0.050,
+    dvo_min_zncc=0.72, dvo_min_inl15=0.65,
+    use_pnp_crosscheck=True, pnp_min_inliers=12,
+    pnp_max_pos_diff=0.010, pnp_max_yaw_diff=0.014,
+    kf_reset_on_view_switch=True, kf_term_q_xy=0.006, kf_term_range=0.12,
+    term_replan_hyst_min=0.004, term_replan_hyst_mult=0.8,
+)
 DEFAULT_PROFILE = "v1"
 REJOIN_AHEAD = 30           # local repair: rejoin the current plan this many actions ahead
 REJOIN_NODES = 40_000       # node budget of a local repair (~0.05-0.3 s); else full replan
@@ -128,11 +151,6 @@ _MPC_V = np.array([[a0[1], a1[1], a2[1]] for a0 in _MPC_PRIMS for a1 in _MPC_PRI
 _MPC_W = np.array([[a0[2], a1[2], a2[2]] for a0 in _MPC_PRIMS for a1 in _MPC_PRIMS for a2 in _MPC_PRIMS], dtype=float) * PL.TURN
 _MPC_REV = np.array([int(a0[2] * a1[2] < 0) + int(a1[2] * a2[2] < 0)
                      for a0 in _MPC_PRIMS for a1 in _MPC_PRIMS for a2 in _MPC_PRIMS], dtype=float)
-
-# All 8 exact simulator actions for 6-step Beam-Search Servo MPC (includes B, B+L, B+R micro-docking!)
-_SRV_ACTS = np.array([1, 5, 9, 4, 8, 2, 6, 10], dtype=np.int32)
-_SRV_V = np.array([1, 1, 1, 0, 0, -1, -1, -1], dtype=float) * PL.STEP
-_SRV_W = np.array([0, 1, -1, 1, -1, 0, -1, 1], dtype=float) * PL.TURN
 
 
 def wrap(a):
@@ -241,12 +259,29 @@ class GridNavAgent(Agent):
         self.occ = np.asarray(mission["occ"], dtype=float).copy()
         self.known = np.asarray(mission["known"], dtype=bool) if "known" in mission else None
         self.goal = np.array(mission["goal"], dtype=float)
-        self.field = T.MapField(self.occ)
+        self.field = self._make_field()
         self.clear = PL.Clearance(self.occ)
+        self._ref_ticks = None
+        if self.cfg.get("spl_guard_ticks") is not None:
+            ref = mission.get("reference_ticks")
+            if ref is None:
+                try:
+                    from . import quality as Q
+                    gc = mission.get("goal_cell")
+                    if gc is None:
+                        gc = (int(round(self.goal[1] / G.CELL)), int(round(self.goal[0] / G.CELL)))
+                    ref = Q.oracle_steps(self.occ, mission["start"], gc, float(self.goal[2]))
+                except Exception:
+                    ref = None
+            self._ref_ticks = int(ref) if ref is not None else None
         self.run_dir = Path(run_dir) if run_dir else None
         self.max_ticks = max_ticks
         self.say = log
         self.reset()
+
+    def _make_field(self):
+        wh = float(self.cfg.get("track_wall_half", 0.0))
+        return T.MapField(self.occ, wall_half=wh) if wh > 0.0 else T.MapField(self.occ)
 
     def reset(self):
         self.tr = T.Tracker(self.m["start"], cov=np.diag([0.01**2, 0.01**2, 0.02**2]))
@@ -256,6 +291,14 @@ class GridNavAgent(Agent):
         self._gk_var = None
         self._gk_n = 0
         self.direct = None
+        self._prev_direct = None
+        self._last_servo_view = None
+        self._cur_step = 0
+        self._pnp_cache = None
+        self._pnp_step = -1
+        self._pnp_step_views = set()
+        self._pnp_step_res = None
+        self._checkin_retry_pose = None
         self.plan_actions = list(self.m["actions"])
         self.plan_poses = [np.array(p) for p in self.m["poses"]]
         self.k = 0
@@ -267,7 +310,8 @@ class GridNavAgent(Agent):
         self.mpc_steps = 0
         self.confirm_used = 0       # ticks spent waiting for a photo confirmation of arrival
         self.confirming = False
-        self.servo_ticks = 0        # ticks since the first goal-photo measurement
+        self.servo_ticks = 0        # ticks since the first goal-photo measurement (or inside dock cone)
+        self.approach_ticks = 0     # total ticks since the first goal-photo measurement
         self.blind_streak = 0       # consecutive ticks with nose against a wall (len(q) < 15)
         self.rej_streak = 0         # consecutive rejected/high-RMS localization ticks (dormant recovery)
         self.global_recoveries = 0
@@ -299,10 +343,150 @@ class GridNavAgent(Agent):
             views = TG.split_views(self.target_img)
         self.target_feats = [extract_features(v, K_CAM, 0.14) for v in views] if views else None
         self.target_views = views
-        self.target_scans = [O.extract(v) for v in views] if views else None
+        if views:
+            if self.cfg.get("use_subpixel_obs"):
+                self.target_scans = [O.extract_subpixel(v, O.SUBPIX_TARGET_TOP_K, O.SUBPIX_TARGET_BOT_K)
+                                     for v in views]
+            else:
+                self.target_scans = [O.extract(v, O.TARGET_TOP_K, O.TARGET_BOT_K) for v in views]
+            if self.cfg.get("use_pnp_crosscheck"):
+                self._pnp_cache = V2.prepare_target_pnp(self.target_views, self.target_scans)
+        else:
+            self.target_scans = None
         self._dvo_tick_count = 0
 
     # -- direct goal-photo matching (map independent)
+
+    @staticmethod
+    def _seed_inv_for_view(best_v: int, r0: float, f0: float, dy0: float):
+        dy_v = wrap(dy0 - best_v * math.pi / 2)
+        cv, sv = math.cos(best_v * math.pi / 2), math.sin(best_v * math.pi / 2)
+        p_right = cv * r0 + sv * f0
+        p_fwd = -sv * r0 + cv * f0
+        ci, si = math.cos(-dy_v), math.sin(-dy_v)
+        seed_inv = np.array([-(ci * p_fwd - si * (-p_right)),
+                             -(si * p_fwd + ci * (-p_right)),
+                             -dy_v], dtype=float)
+        return seed_inv, dy_v
+
+    @staticmethod
+    def _inv_to_goal_rel(best_v: int, m_inv) -> np.ndarray:
+        cv, sv = math.cos(best_v * math.pi / 2), math.sin(best_v * math.pi / 2)
+        th_v = -float(m_inv[2])
+        cr, sr = math.cos(th_v), math.sin(th_v)
+        fwd_v = -(cr * float(m_inv[0]) - sr * float(m_inv[1]))
+        lat_v = -(sr * float(m_inv[0]) + cr * float(m_inv[1]))
+        pr, pf, pdy = -lat_v, fwd_v, th_v
+        return np.array([cv * pr - sv * pf, sv * pr + cv * pf, wrap(pdy + best_v * math.pi / 2)], dtype=float)
+
+    @staticmethod
+    def _rel_to_world_goal(pose, rel) -> np.ndarray:
+        x, y, th = float(pose[0]), float(pose[1]), float(pose[2])
+        tg = wrap(th - float(rel[2]))
+        fwd = np.array([math.cos(tg), math.sin(tg)])
+        right = np.array([math.sin(tg), -math.cos(tg)])
+        gxy = np.array([x, y]) - float(rel[0]) * right - float(rel[1]) * fwd
+        return np.array([float(gxy[0]), float(gxy[1]), float(tg)], dtype=float)
+
+    def _run_dvo_v5(self, img, sc, view_idx: int, init_motion, r0: float, f0: float, dy0: float,
+                    max_pos_jump: float = 0.12, max_yaw_jump: float = 0.25):
+        dz = float(self.cfg.get("dvo_dz", 0.050))
+        m_inv, n_inl15, metrics = V2.direct_se2_vo_v5(
+            img, sc, self.target_views[view_idx], init_motion=init_motion, dz=dz,
+        )
+        if m_inv is None or not np.all(np.isfinite(m_inv)):
+            return None
+        zncc = float(metrics.get("zncc", 0.0))
+        inl15 = float(metrics.get("inl15", 0.0))
+        if zncc < float(self.cfg.get("dvo_min_zncc", 0.72)) or inl15 < float(self.cfg.get("dvo_min_inl15", 0.65)):
+            return None
+        rel = self._inv_to_goal_rel(view_idx, m_inv)
+        if math.hypot(float(rel[0]) - r0, float(rel[1]) - f0) > max_pos_jump or abs(wrap(float(rel[2]) - dy0)) > max_yaw_jump:
+            return None
+        return {
+            "rel": rel, "inliers": int(n_inl15), "views": 1, "view": int(view_idx),
+            "dvo": True, "source": "dvo5", "verified": True,
+            "zncc": zncc, "inl15": inl15, "rmse": float(metrics.get("raw_rmse", 0.0)),
+            "m_inv": np.asarray(m_inv, dtype=float),
+        }
+
+    def _run_pnp_cached(self, img, view_indices: list[int], r0: float, f0: float, dy0: float,
+                        max_pos_jump: float = 0.12, max_yaw_jump: float = 0.25):
+        if not self._pnp_cache or img is None:
+            return None
+        dz = float(self.cfg.get("dvo_dz", 0.050))
+        min_inl = int(self.cfg.get("pnp_min_inliers", 12))
+        req = list(view_indices)
+        if self._pnp_step != self._cur_step:
+            self._pnp_step = self._cur_step
+            self._pnp_step_views = set(req)
+            self._pnp_step_res = V2.pnp_se2_target(
+                img, self._pnp_cache, view_indices=req, dz=dz, min_inliers=min_inl,
+            )
+        elif self._pnp_step_res is None:
+            missing = [v for v in req if v not in self._pnp_step_views]
+            if missing:
+                self._pnp_step_views.update(missing)
+                self._pnp_step_res = V2.pnp_se2_target(
+                    img, self._pnp_cache, view_indices=missing, dz=dz, min_inliers=min_inl,
+                )
+        res = self._pnp_step_res
+        if res is None:
+            return None
+        pv, pm_inv, pn_inl, pmed_err = res
+        if pm_inv is None or not np.all(np.isfinite(pm_inv)):
+            return None
+        p_rel = self._inv_to_goal_rel(int(pv), pm_inv)
+        if math.hypot(float(p_rel[0]) - r0, float(p_rel[1]) - f0) > max_pos_jump or abs(wrap(float(p_rel[2]) - dy0)) > max_yaw_jump:
+            return None
+        return {
+            "rel": p_rel, "inliers": int(pn_inl), "views": 1, "view": int(pv),
+            "dvo": False, "source": "pnp", "verified": True,
+            "med_px_err": float(pmed_err), "m_inv": np.asarray(pm_inv, dtype=float),
+        }
+
+    def _goal_relative_v5(self, img, sc_live=None):
+        """Verified 3-level bucketed DVO-SE2 with zero-seed PnP-SE2 recovery (neon_v5)."""
+        if not self.target_views or img is None:
+            return None
+        x, y, th = self.tr.pose
+        gx, gy, gth = self.goal
+        dx, dy = x - gx, y - gy
+        dg0 = math.hypot(dx, dy)
+        c0, s0 = math.cos(gth), math.sin(gth)
+        r0 = dx * s0 - dy * c0
+        f0 = dx * c0 + dy * s0
+        dy0 = wrap(th - gth)
+
+        best_v = min(range(4), key=lambda v: abs(wrap(dy0 - v * math.pi / 2)))
+        seed_inv, dy_v = self._seed_inv_for_view(best_v, r0, f0, dy0)
+        sc = sc_live if sc_live is not None else O.extract_subpixel(img)
+
+        dvo_res = None
+        if dg0 <= 0.36 and abs(dy_v) <= 0.65:
+            dvo_res = self._run_dvo_v5(img, sc, best_v, seed_inv, r0, f0, dy0)
+
+        prev_v = self._prev_direct.get("view") if self._prev_direct is not None else None
+        need_pnp = (dvo_res is None) or (self._prev_direct is None) or (prev_v is not None and prev_v != best_v)
+        if need_pnp and self.cfg.get("use_pnp_crosscheck") and self._pnp_cache:
+            cand_views = sorted(
+                (v for v in range(4) if abs(wrap(dy0 - v * math.pi / 2)) <= 1.1),
+                key=lambda v: abs(wrap(dy0 - v * math.pi / 2)),
+            ) or [0, 1, 2, 3]
+            pnp_res = self._run_pnp_cached(img, cand_views, r0, f0, dy0)
+            if pnp_res is not None:
+                max_dp = float(self.cfg.get("pnp_max_pos_diff", 0.010))
+                max_dy = float(self.cfg.get("pnp_max_yaw_diff", 0.014))
+                disagree = (
+                    dvo_res is None
+                    or math.hypot(float(dvo_res["rel"][0]) - float(pnp_res["rel"][0]),
+                                  float(dvo_res["rel"][1]) - float(pnp_res["rel"][1])) > max_dp
+                    or abs(wrap(float(dvo_res["rel"][2]) - float(pnp_res["rel"][2]))) > max_dy
+                )
+                if disagree:
+                    reseeded = self._run_dvo_v5(img, sc, pnp_res["view"], pnp_res["m_inv"], r0, f0, dy0)
+                    return reseeded if reseeded is not None else pnp_res
+        return dvo_res
 
     def _goal_relative_dvo(self, img, sc_live=None):
         """Fast Direct SE(2) Photometric Goal Servoing (~4 ms/tick, <3 mm precision).
@@ -364,7 +548,11 @@ class GridNavAgent(Agent):
         # When DVO photometric servoing is enabled and RootSIFT already established a lock,
         # track smoothly with DVO-SE2 (~8 ms/tick) and only fall back to RootSIFT if DVO drops lock
         # (avoids oscillating between RootSIFT's 0.14 scale and DVO's direct alignment every 5 ticks).
-        if self.cfg.get("use_dvo_servo") and self.goal_meas and img is not None:
+        if self.cfg.get("use_dvo_v5") and img is not None:
+            d_v5 = self._goal_relative_v5(img, sc_live=getattr(self, "_last_scan", None))
+            if d_v5 is not None:
+                return d_v5
+        elif self.cfg.get("use_dvo_servo") and self.goal_meas and img is not None:
             d_dvo = self._goal_relative_dvo(img, sc_live=getattr(self, "_last_scan", None))
             if d_dvo is not None:
                 return d_dvo
@@ -417,7 +605,16 @@ class GridNavAgent(Agent):
             if math.hypot(float(gxy[0]) - self.m["goal"][0], float(gxy[1]) - self.m["goal"][1]) >= 0.15:
                 return
             d_rel = math.hypot(float(rel[0]), float(rel[1]))
-            if d.get("dvo"):
+            verified = bool(d.get("verified"))
+            if d.get("source") == "dvo5":
+                q_err = max(0.0, 1.0 - float(d.get("zncc", 0.85)))
+                sig_xy = 0.002 + 0.012 * d_rel + 0.015 * q_err
+                sig_th = 0.003 + 0.020 * q_err
+            elif d.get("source") == "pnp":
+                px_err = float(d.get("med_px_err", 0.5))
+                sig_xy = 0.003 + 0.015 * d_rel + 0.002 * px_err
+                sig_th = 0.005 + 0.003 * px_err
+            elif d.get("dvo"):
                 rmse = float(d.get("rmse", 0.15))
                 sig_xy = 0.004 + 0.020 * d_rel + 0.025 * rmse
                 sig_th = 0.008 + 0.035 * rmse
@@ -429,18 +626,31 @@ class GridNavAgent(Agent):
             R = np.array([sig_xy * sig_xy, sig_xy * sig_xy, sig_th * sig_th], dtype=float)
             z = np.array([float(gxy[0]), float(gxy[1]), float(tg)], dtype=float)
 
+            cur_view = d.get("view") if verified else None
             if self._gk_mean is None:
                 vis_ok = bool((self.m.get("visual_target") or {}).get("refined"))
                 p_xy = 0.030 if vis_ok else 0.060
                 self._gk_mean = self.goal.copy()
                 self._gk_var = np.array([p_xy * p_xy, p_xy * p_xy, 0.060 * 0.060], dtype=float)
             else:
-                # Innovation gate against sudden visual outliers
-                if (math.hypot(z[0] - self._gk_mean[0], z[1] - self._gk_mean[1]) > 0.06
-                        or abs(wrap(z[2] - self._gk_mean[2])) > 0.12):
+                # Innovation gate against sudden visual outliers (wider for verified dvo5/pnp drift recovery)
+                gate_xy = 0.12 if (self.cfg.get("use_dvo_v5") and verified) else 0.06
+                gate_th = 0.25 if (self.cfg.get("use_dvo_v5") and verified) else 0.12
+                if (math.hypot(z[0] - self._gk_mean[0], z[1] - self._gk_mean[1]) > gate_xy
+                        or abs(wrap(z[2] - self._gk_mean[2])) > gate_th):
                     return
-                # Small process noise allows closer, higher-precision frames to smoothly refine
-                self._gk_var = self._gk_var + np.array([0.0025 ** 2, 0.0025 ** 2, 0.004 ** 2], dtype=float)
+                if (self.cfg.get("kf_reset_on_view_switch") and verified
+                        and cur_view is not None and self._last_servo_view is not None
+                        and cur_view != self._last_servo_view):
+                    self._gk_var = self._gk_var + np.array([0.03 ** 2, 0.03 ** 2, 0.04 ** 2], dtype=float)
+                else:
+                    # Small process noise allows closer, higher-precision frames to smoothly refine
+                    dg_cur = math.hypot(float(x) - float(self.goal[0]), float(y) - float(self.goal[1]))
+                    if verified and self.cfg.get("kf_term_q_xy") is not None and dg_cur < float(self.cfg.get("kf_term_range", 0.0)):
+                        q_xy = float(self.cfg["kf_term_q_xy"])
+                    else:
+                        q_xy = 0.0025
+                    self._gk_var = self._gk_var + np.array([q_xy ** 2, q_xy ** 2, 0.004 ** 2], dtype=float)
 
             innov = np.array([z[0] - self._gk_mean[0], z[1] - self._gk_mean[1],
                               wrap(z[2] - self._gk_mean[2])], dtype=float)
@@ -450,6 +660,8 @@ class GridNavAgent(Agent):
             self._gk_var = (1.0 - K) * self._gk_var
             self._gk_mean = new
             self._gk_n += 1
+            if cur_view is not None:
+                self._last_servo_view = cur_view
             self.goal_meas.append((float(gxy[0]), float(gxy[1]), float(tg)))
             self.goal_meas = self.goal_meas[-7:]
             if math.hypot(new[0] - self.m["goal"][0], new[1] - self.m["goal"][1]) < 0.15:
@@ -460,7 +672,13 @@ class GridNavAgent(Agent):
                     ep = self.plan_poses[-1]
                     ep_d = math.hypot(float(ep[0]) - self.goal[0], float(ep[1]) - self.goal[1])
                     ep_y = abs(wrap(float(ep[2]) - self.goal[2]))
-                    d_thr = max(0.014, 2.0 * self._aim_pos_tol()) if self._gk_n > 1 else max(0.011, 1.5 * self._aim_pos_tol())
+                    dg_new = math.hypot(float(x) - float(self.goal[0]), float(y) - float(self.goal[1]))
+                    if (verified and self.cfg.get("term_replan_hyst_min") is not None
+                            and dg_new < float(self.cfg.get("kf_term_range", 0.12))):
+                        d_thr = max(float(self.cfg["term_replan_hyst_min"]),
+                                    float(self.cfg["term_replan_hyst_mult"]) * self._aim_pos_tol())
+                    else:
+                        d_thr = max(0.014, 2.0 * self._aim_pos_tol()) if self._gk_n > 1 else max(0.011, 1.5 * self._aim_pos_tol())
                     y_thr = max(0.030, 1.3 * self.cfg["aim_yaw_tol"])
                     if ep_d > d_thr or ep_y > y_thr:
                         self.plan_actions = []
@@ -480,33 +698,68 @@ class GridNavAgent(Agent):
             if moved > (0.015 if self.cfg.get("use_dvo_servo") else 0.01):
                 self.plan_actions = []          # force a replan toward the corrected goal
 
-    def _relaxed(self):
+    def _spl_guarded(self) -> bool:
+        guard = self.cfg.get("spl_guard_ticks")
+        return guard is not None and self._ref_ticks is not None and (self._ref_ticks - self._cur_step) <= guard
+
+    def _tol_tier(self) -> int:
         tight = self.cfg.get("tight_ticks")
-        return tight is not None and self.servo_ticks > tight
+        if tight is None:
+            return 0
+        if self._spl_guarded():
+            return 2
+        mid = self.cfg.get("mid_ticks")
+        if mid is not None:
+            if self.servo_ticks > mid:
+                return 2
+            if self.servo_ticks > tight:
+                return 1
+            return 0
+        return 2 if self.servo_ticks > tight else 0
+
+    def _relaxed(self):
+        return self._tol_tier() == 2
 
     def _servo_pos_tol(self):
-        return self.cfg["relaxed_pos_tol"] if self._relaxed() else self.cfg["servo_pos_tol"]
+        tier = self._tol_tier()
+        if tier == 2:
+            return self.cfg["relaxed_pos_tol"]
+        if tier == 1:
+            return self.cfg["mid_pos_tol"]
+        return self.cfg["servo_pos_tol"]
 
     def _aim_pos_tol(self):
-        return self.cfg["relaxed_aim_pos_tol"] if self._relaxed() else self.cfg["aim_pos_tol"]
+        tier = self._tol_tier()
+        if tier == 2:
+            return self.cfg["relaxed_aim_pos_tol"]
+        if tier == 1:
+            return self.cfg["mid_aim_pos_tol"]
+        return self.cfg["aim_pos_tol"]
 
     # -- localisation
 
     def _localize(self, img):
-        sc = O.extract(img)
+        if self.cfg.get("use_subpixel_obs"):
+            if img is None:
+                return {"n": 0, "skipped": True}
+            sc = O.extract_subpixel(img)
+        else:
+            sc = O.extract(img)
         self._last_scan = sc
         q, sg, _ = T.scan_points(sc)
         if len(q) < 15:
             return {"n": len(q), "skipped": True}
+        edges = T.scan_edges(sc, max_gap=int(self.cfg.get("edge_max_gap", 1)))[0] if self.cfg.get("use_track_edges") else None
+        upd_kw = {"edges": edges} if edges is not None else {}
         pose0, cov0 = self.tr.pose.copy(), self.tr.cov.copy()
-        info = self.tr.update(q, sg, self.field, prior_mean=pose0)
+        info = self.tr.update(q, sg, self.field, prior_mean=pose0, **upd_kw)
         jump = math.hypot(self.tr.pose[0] - pose0[0], self.tr.pose[1] - pose0[1])
         if info["n"] < 15 or info["rms"] > 2.5 or (info["rms"] > 1.5 and jump > 0.06):
             # try a lattice heading search around the prediction before giving up
             best = (info, self.tr.pose.copy(), self.tr.cov.copy())
             for cand, _ in T.lattice_candidates(q, pose0, half_range=0.3):
                 self.tr.pose, self.tr.cov = cand, np.diag([0.03**2, 0.03**2, 0.1**2])
-                inf2 = self.tr.update(q, sg, self.field, prior_mean=pose0)
+                inf2 = self.tr.update(q, sg, self.field, prior_mean=pose0, **upd_kw)
                 if inf2["n"] >= 15 and inf2["rms"] < best[0].get("rms", np.inf) - 0.3:
                     best = (inf2, self.tr.pose.copy(), self.tr.cov.copy())
             info, self.tr.pose, self.tr.cov = best
@@ -673,7 +926,7 @@ class GridNavAgent(Agent):
             self._geo_cache.clear()
             self._wall_boxes = None
             self.clear = PL.Clearance(self.occ)
-            self.field = T.MapField(self.occ)
+            self.field = self._make_field()
             self.plan_actions = []
 
     # -- control
@@ -954,9 +1207,15 @@ class GridNavAgent(Agent):
             if self.cfg.get("use_micro_dock_c"):
                 dg_now = math.hypot(self.tr.pose[0] - self.goal[0], self.tr.pose[1] - self.goal[1])
                 if dg_now <= 0.45:
+                    m_res = float(self.cfg.get("micro_res", 0.005))
+                    m_nodes = int(self.cfg.get("micro_max_nodes", 80_000))
                     p_micro = PL.micro_dock(self.clear, self.tr.pose, self.goal, clr=clr,
-                                            pos_tol=ptol, yaw_tol=ytol, micro_res=0.005,
-                                            eps=1.12, max_nodes=80_000)
+                                            pos_tol=ptol, yaw_tol=ytol, micro_res=m_res,
+                                            eps=1.12, max_nodes=m_nodes)
+                    if (not p_micro or p_micro.get("actions") is None) and (m_res != 0.005 or m_nodes != 80_000):
+                        p_micro = PL.micro_dock(self.clear, self.tr.pose, self.goal, clr=clr,
+                                                pos_tol=ptol, yaw_tol=ytol, micro_res=0.005,
+                                                eps=1.12, max_nodes=80_000)
                     if p_micro and p_micro.get("actions"):
                         self.plan_actions = list(p_micro["actions"])
                         self.plan_poses = [np.array(x) for x in p_micro["poses"]]
@@ -971,11 +1230,17 @@ class GridNavAgent(Agent):
                         fwd = np.array([math.cos(tg_i), math.sin(tg_i)])
                         right = np.array([math.sin(tg_i), -math.cos(tg_i)])
                         gxy_i = np.array([x, y]) - rel[0] * right - rel[1] * fwd
-                        p_inst = PL.micro_dock(self.clear, self.tr.pose,
-                                               (float(gxy_i[0]), float(gxy_i[1]), float(tg_i)),
+                        g_inst = (float(gxy_i[0]), float(gxy_i[1]), float(tg_i))
+                        inst_nodes = m_nodes if m_res != 0.005 else 60_000
+                        p_inst = PL.micro_dock(self.clear, self.tr.pose, g_inst,
                                                clr=clr, pos_tol=min(ptol, 0.004),
-                                               yaw_tol=min(ytol, 0.018), micro_res=0.005,
-                                               eps=1.15, max_nodes=60_000)
+                                               yaw_tol=min(ytol, 0.018), micro_res=m_res,
+                                               eps=1.15, max_nodes=inst_nodes)
+                        if (not p_inst or p_inst.get("actions") is None) and m_res != 0.005:
+                            p_inst = PL.micro_dock(self.clear, self.tr.pose, g_inst,
+                                                   clr=clr, pos_tol=min(ptol, 0.004),
+                                                   yaw_tol=min(ytol, 0.018), micro_res=0.005,
+                                                   eps=1.15, max_nodes=60_000)
                         if p_inst and p_inst.get("actions"):
                             self.plan_actions = list(p_inst["actions"])
                             self.plan_poses = [np.array(x) for x in p_inst["poses"]]
@@ -1049,6 +1314,7 @@ class GridNavAgent(Agent):
         return self.plan_actions[best[1]]
 
     def act(self, obs):
+        self._cur_step = int(getattr(obs, "step", self.ticks))
         pose_pre, cov_pre = self.tr.pose.copy(), self.tr.cov.copy()
         if self.last is not None:
             self.tr.predict(*self.last)
@@ -1066,6 +1332,7 @@ class GridNavAgent(Agent):
                 rec = {"tick": self.ticks, "pose": [round(float(v), 4) for v in self.tr.pose],
                        "loc": loc, "wall_backup": self.blind_streak, "action": int(Action.BACKWARD)}
                 self.last = (int(Action.BACKWARD), 1)
+                self._prev_direct = None
                 self.ticks += 1
                 self.trace.append(rec)
                 return Action.BACKWARD, 1
@@ -1078,7 +1345,17 @@ class GridNavAgent(Agent):
             self._servo_update(obs.image)
             dg = math.hypot(pose[0] - self.goal[0], pose[1] - self.goal[1])
         dyaw = abs(wrap(pose[2] - self.goal[2]))
-        if self.goal_meas:
+        cone_pos = self.cfg.get("dock_cone_pos")
+        if cone_pos is not None:
+            cone_yaw = float(self.cfg.get("dock_cone_yaw", 0.65))
+            prev_tier = self._tol_tier()
+            if self.goal_meas:
+                self.approach_ticks += 1
+                if (dg < float(cone_pos) and dyaw < cone_yaw) or self.approach_ticks > 120:
+                    self.servo_ticks += 1
+            if self._tol_tier() != prev_tier:
+                self.plan_actions = []          # tier relaxed: replan with the looser aim
+        elif self.goal_meas:
             self.servo_ticks += 1
             if self.servo_ticks == self.cfg.get("tight_ticks", -1) + 1:
                 self.plan_actions = []          # relaxed: replan with the looser aim
@@ -1108,6 +1385,73 @@ class GridNavAgent(Agent):
                 self.confirming = True
                 self.plan_actions = []          # replan with the tight aim tolerances
             rec["confirming"] = self.confirm_used
+        if (arrived and self.ticks < self.max_ticks and self.cfg.get("use_pnp_crosscheck")
+                and self._pnp_cache and obs.image is not None):
+            gx, gy, gth = self.goal
+            dx_g, dy_g = float(pose[0] - gx), float(pose[1] - gy)
+            c0, s0 = math.cos(gth), math.sin(gth)
+            r0 = dx_g * s0 - dy_g * c0
+            f0 = dx_g * c0 + dy_g * s0
+            dy0 = wrap(float(pose[2]) - gth)
+            pnp_cc = self._run_pnp_cached(obs.image, [0, 1, 3], r0, f0, dy0)
+            if pnp_cc is not None:
+                p_world = self._rel_to_world_goal(pose, pnp_cc["rel"])
+                if math.hypot(float(p_world[0]) - self.m["goal"][0], float(p_world[1]) - self.m["goal"][1]) < 0.15:
+                    direct_ok = bool(self.direct is not None and self.direct.get("verified"))
+                    max_dp = float(self.cfg.get("pnp_max_pos_diff", 0.010))
+                    max_dy = float(self.cfg.get("pnp_max_yaw_diff", 0.014))
+                    disagree = (
+                        self.direct is not None and (
+                            math.hypot(float(self.direct["rel"][0]) - float(pnp_cc["rel"][0]),
+                                       float(self.direct["rel"][1]) - float(pnp_cc["rel"][1])) > max_dp
+                            or abs(wrap(float(self.direct["rel"][2]) - float(pnp_cc["rel"][2]))) > max_dy
+                        )
+                    )
+                    if disagree or not direct_ok:
+                        same_pose = (
+                            self._checkin_retry_pose is not None
+                            and math.hypot(float(pose[0]) - self._checkin_retry_pose[0],
+                                           float(pose[1]) - self._checkin_retry_pose[1]) < 0.002
+                            and abs(wrap(float(pose[2]) - self._checkin_retry_pose[2])) < 0.005
+                        )
+                        if self._spl_guarded():
+                            if not direct_ok:
+                                self.direct = pnp_cc
+                                self.goal = p_world.copy()
+                                self._gk_mean = p_world.copy()
+                                self._gk_var = np.array([0.006 ** 2, 0.006 ** 2, 0.010 ** 2], dtype=float)
+                                self._last_servo_view = pnp_cc["view"]
+                                rec["direct"] = [round(float(v), 4) for v in pnp_cc["rel"]] + [pnp_cc["inliers"]]
+                        elif not same_pose:
+                            sc_cc = getattr(self, "_last_scan", None)
+                            if sc_cc is None:
+                                sc_cc = O.extract_subpixel(obs.image) if self.cfg.get("use_subpixel_obs") else O.extract(obs.image)
+                            reseeded = self._run_dvo_v5(obs.image, sc_cc, pnp_cc["view"], pnp_cc["m_inv"], r0, f0, dy0)
+                            chosen = reseeded if reseeded is not None else pnp_cc
+                            g_new = self._rel_to_world_goal(pose, chosen["rel"])
+                            self.direct = chosen
+                            self.goal = g_new.copy()
+                            self._gk_mean = g_new.copy()
+                            self._gk_var = np.array([0.006 ** 2, 0.006 ** 2, 0.010 ** 2], dtype=float)
+                            self._last_servo_view = chosen["view"]
+                            self.goal_meas.append((float(g_new[0]), float(g_new[1]), float(g_new[2])))
+                            self.goal_meas = self.goal_meas[-7:]
+                            self.plan_actions = []
+                            self._checkin_retry_pose = (float(pose[0]), float(pose[1]), float(pose[2]))
+                            dg = math.hypot(float(pose[0] - self.goal[0]), float(pose[1] - self.goal[1]))
+                            dyaw = abs(wrap(float(pose[2]) - float(self.goal[2])))
+                            rec["dg"] = round(dg, 4)
+                            rec["dyaw"] = round(dyaw, 4)
+                            rec["goal"] = [round(float(v), 4) for v in self.goal]
+                            rec["direct"] = [round(float(v), 4) for v in chosen["rel"]] + [chosen["inliers"]]
+                            rec["pnp_retry"] = True
+                            arrived = False
+        if (self._checkin_retry_pose is not None
+                and (math.hypot(float(pose[0]) - self._checkin_retry_pose[0],
+                                float(pose[1]) - self._checkin_retry_pose[1]) >= 0.002
+                     or abs(wrap(float(pose[2]) - self._checkin_retry_pose[2])) >= 0.005)):
+            self._checkin_retry_pose = None
+        self._prev_direct = self.direct
         if arrived or self.ticks >= self.max_ticks:
             rec["action"] = "CHECKIN"
             self.trace.append(rec)

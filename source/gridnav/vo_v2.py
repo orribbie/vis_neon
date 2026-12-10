@@ -464,3 +464,548 @@ def hybrid_dvo_vo(img_prev: np.ndarray, sc_prev: Scan, f_prev: dict,
         return mo, no, 0.02
     return None, 0, 99.0
 
+
+# -- v5 direct SE(2) alignment and zero-seed planar RootSIFT PnP for goal servoing
+
+_sift_v5 = None
+_bf_l2_v5 = None
+
+
+def _get_sift_v5():
+    global _sift_v5, _bf_l2_v5
+    if _sift_v5 is None:
+        _sift_v5 = cv2.SIFT_create(nfeatures=900, contrastThreshold=0.015, edgeThreshold=12)
+        _bf_l2_v5 = cv2.BFMatcher(cv2.NORM_L2)
+    return _sift_v5, _bf_l2_v5
+
+
+def _empty_dvo_metrics() -> dict:
+    return {"zncc": -1.0, "inl15": 0.0, "n_ok": 0, "n_inl15": 0, "raw_rmse": 999.0}
+
+
+def _wrap_angle(a: float) -> float:
+    return (float(a) + float(np.pi)) % (2.0 * float(np.pi)) - float(np.pi)
+
+
+def _wall_mask_k(scan: Scan, max_depth: float, top_k: float, bot_k: float,
+                 h: int, w: int) -> np.ndarray:
+    """Vectorized interior wall pixel mask away from depth discontinuities."""
+    mask = np.zeros((h, w), dtype=np.uint8)
+    d = np.asarray(scan.depth, dtype=np.float64)
+    if len(d) != w or w < 5:
+        return mask
+    win = np.lib.stride_tricks.sliding_window_view(d, 5)
+    valid = np.all(np.isfinite(win), axis=1)
+    if not valid.any():
+        return mask
+    dm = np.where(valid, win.mean(axis=1), np.nan)
+    span = np.where(valid, win.max(axis=1) - win.min(axis=1), np.inf)
+    keep = valid & (dm >= 0.05) & (dm <= max_depth) & (span <= 0.05 * dm + 0.01)
+    if not keep.any():
+        return mask
+    cols = np.nonzero(keep)[0] + 2
+    dm_k = dm[keep]
+    tops = np.maximum(0, np.ceil(G.CY - top_k / dm_k).astype(np.int32) + 3)
+    bots = np.minimum(h, np.floor(G.CY + bot_k / dm_k).astype(np.int32) - 3)
+    good = bots > tops + 4
+    rows = np.arange(h, dtype=np.int32)[:, None]
+    cols_g = cols[good]
+    if len(cols_g):
+        mask[:, cols_g] = np.where(
+            (rows >= tops[good][None, :]) & (rows < bots[good][None, :]),
+            np.uint8(255),
+            np.uint8(0),
+        )
+    return mask
+
+
+def _resize_center_aligned(gray: np.ndarray, scale: float) -> np.ndarray:
+    if scale == 1.0:
+        return gray
+    blurred = cv2.GaussianBlur(gray, (0, 0), 0.6 / scale)
+    dw = max(4, int(round(gray.shape[1] * scale)))
+    dh = max(4, int(round(gray.shape[0] * scale)))
+    return cv2.resize(blurred, (dw, dh), interpolation=cv2.INTER_AREA)
+
+
+def direct_se2_vo_v5(img_prev: np.ndarray, sc_prev: Scan, img_cur: np.ndarray,
+                     init_motion=(0.0, 0.0, 0.0), dz: float = 0.050,
+                     max_pts: int = 750, n_buckets: int = 8, *,
+                     max_depth: float = 1.8, src_top_k: float | None = None,
+                     src_bot_k: float | None = None) -> tuple[np.ndarray | None, int, dict]:
+    """Calibrated 3-level bucketed Direct SE(2) alignment with true photometric metrics.
+
+    Matches direct_se2_vo()'s (dx_fwd, dy_lat, dyaw) convention for init_motion and the
+    returned pose of img_cur in img_prev's robot frame (p_prev = R(dyaw) @ p_cur + t).
+    Fixes the five biases of direct_se2_vo(): 3-level center-aligned pyramid (0.25/0.5/1.0),
+    horizontal column bucketing, ok-masked Z-normalization on both I0 and It, -0.5 px
+    OpenCV pixel-center remap alignment, and exact default dz=0.050 m.
+
+    Returns (motion_vec3, n_inl15, metrics) or (None, 0, metrics) when degenerate.
+    """
+    from . import observe as O
+
+    empty = _empty_dvo_metrics()
+    if img_prev is None or img_cur is None or sc_prev is None:
+        return None, 0, empty
+    if img_prev.size == 0 or img_cur.size == 0:
+        return None, 0, empty
+
+    g1 = cv2.cvtColor(img_prev, cv2.COLOR_BGR2GRAY).astype(np.float32) if img_prev.ndim == 3 else img_prev.astype(np.float32)
+    g2 = cv2.cvtColor(img_cur, cv2.COLOR_BGR2GRAY).astype(np.float32) if img_cur.ndim == 3 else img_cur.astype(np.float32)
+    h1, w1 = g1.shape[:2]
+    if h1 < 16 or w1 < 16 or g2.shape[0] < 16 or g2.shape[1] < 16:
+        return None, 0, empty
+
+    if src_top_k is None:
+        src_top_k = O.SUBPIX_TARGET_TOP_K if dz < 0.0 else O.SUBPIX_TOP_K
+    if src_bot_k is None:
+        src_bot_k = O.SUBPIX_TARGET_BOT_K if dz < 0.0 else O.SUBPIX_BOT_K
+
+    mask = _wall_mask_k(sc_prev, max_depth, float(src_top_k), float(src_bot_k), h1, w1)
+    gx1 = cv2.Sobel(g1, cv2.CV_32F, 1, 0, ksize=3)
+    gy1 = cv2.Sobel(g1, cv2.CV_32F, 0, 1, ksize=3)
+    gmag = np.hypot(gx1, gy1)
+    gmag[mask == 0] = 0.0
+
+    nb = max(1, int(n_buckets))
+    per_b = max(1, int(max_pts) // nb)
+    edges = np.linspace(0, w1, nb + 1, dtype=np.int32)
+    xs_l, ys_l = [], []
+    for bi in range(nb):
+        x0, x1 = int(edges[bi]), int(edges[bi + 1])
+        if x1 <= x0:
+            continue
+        sub = gmag[:, x0:x1]
+        yy, xx = np.nonzero(sub > 20.0)
+        if len(xx) < 15:
+            yy, xx = np.nonzero(sub > 10.0)
+        if len(xx) == 0:
+            continue
+        xx = xx + x0
+        if len(xx) > per_b:
+            st = max(1, len(xx) // per_b)
+            xx = xx[::st][:per_b]
+            yy = yy[::st][:per_b]
+        xs_l.append(xx)
+        ys_l.append(yy)
+    if not xs_l:
+        return None, 0, empty
+
+    xs = np.concatenate(xs_l)
+    ys = np.concatenate(ys_l)
+    z0 = np.asarray(sc_prev.depth, dtype=np.float64)[xs]
+    ok0 = np.isfinite(z0) & (z0 >= 0.05) & (z0 <= max_depth)
+    xs, ys, z0 = xs[ok0], ys[ok0], z0[ok0]
+    if len(xs) < 40:
+        return None, 0, empty
+
+    X0 = z0
+    Y0 = z0 * (G.CX - (xs + 0.5)) / G.FX
+    Z0 = z0 * (G.CY - (ys + 0.5)) / G.FX + float(dz)
+
+    p = np.zeros(3, dtype=np.float64) if init_motion is None else np.asarray(init_motion, dtype=np.float64).reshape(3).copy()
+    if not np.all(np.isfinite(p)):
+        return None, 0, empty
+
+    damp = np.diag([1e-1, 1e-1, 5e-2])
+    step_lim = np.array([0.05, 0.04, 0.15], dtype=np.float64)
+    I0_full = g1[ys, xs].astype(np.float64)
+
+    for scale, max_iter, huber_c in ((0.25, 16, 1.0), (0.5, 14, 0.7), (1.0, 14, 0.5)):
+        g2s = _resize_center_aligned(g2, scale)
+        I2x = cv2.Sobel(g2s, cv2.CV_32F, 1, 0, ksize=3) * 0.125
+        I2y = cv2.Sobel(g2s, cv2.CV_32F, 0, 1, ksize=3) * 0.125
+        h_im, w_im = g2s.shape
+        fx = G.FX * scale
+        cx = G.CX * scale
+        cy = G.CY * scale
+        if scale == 1.0:
+            I0 = I0_full
+        else:
+            g1s = _resize_center_aligned(g1, scale)
+            ux0 = ((xs + 0.5) * scale - 0.5).astype(np.float32).reshape(-1, 1)
+            vy0 = ((ys + 0.5) * scale - 0.5).astype(np.float32).reshape(-1, 1)
+            I0 = cv2.remap(g1s, ux0, vy0, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).ravel().astype(np.float64)
+
+        for _ in range(max_iter):
+            tx, ty, th = p
+            c, sn = float(np.cos(th)), float(np.sin(th))
+            dx = X0 - tx
+            dy = Y0 - ty
+            Xc = c * dx + sn * dy
+            Yc = -sn * dx + c * dy
+            in_front = Xc > 0.04
+            invX = np.where(in_front, 1.0 / np.maximum(Xc, 0.04), 0.0)
+            u = cx - fx * Yc * invX - 0.5
+            v = cy - fx * Z0 * invX - 0.5
+            ok = in_front & (u >= 1.5) & (u <= w_im - 2.5) & (v >= 1.5) & (v <= h_im - 2.5)
+            n_ok = int(ok.sum())
+            if n_ok < 30:
+                return None, 0, empty
+
+            ux = u[ok].astype(np.float32).reshape(-1, 1)
+            vy = v[ok].astype(np.float32).reshape(-1, 1)
+            It = cv2.remap(g2s, ux, vy, cv2.INTER_LINEAR).ravel().astype(np.float64)
+            Ixt = cv2.remap(I2x, ux, vy, cv2.INTER_LINEAR).ravel().astype(np.float64)
+            Iyt = cv2.remap(I2y, ux, vy, cv2.INTER_LINEAR).ravel().astype(np.float64)
+
+            I0o = I0[ok]
+            I0m = I0o - I0o.mean()
+            I0s = float(I0m.std())
+            Itm = It - It.mean()
+            Its = float(Itm.std())
+            if I0s < 1e-3 or Its < 1e-3:
+                return None, 0, empty
+            I0s_d = max(I0s, 1.0)
+            Its_d = max(Its, 1.0)
+            res = (Itm / Its_d) - (I0m / I0s_d)
+            ares = np.abs(res)
+            w = np.where(ares <= huber_c, 1.0, huber_c / np.maximum(ares, 1e-9))
+
+            xco = Xc[ok]
+            yco = Yc[ok]
+            zco = Z0[ok]
+            inv_x = 1.0 / xco
+            inv_x2 = inv_x * inv_x
+            ix = Ixt / Its_d
+            iy = Iyt / Its_d
+            gX = ix * (fx * yco * inv_x2) + iy * (fx * zco * inv_x2)
+            gY = ix * (-fx * inv_x)
+
+            J = np.empty((n_ok, 3), dtype=np.float64)
+            J[:, 0] = -c * gX + sn * gY
+            J[:, 1] = -sn * gX - c * gY
+            J[:, 2] = yco * gX - xco * gY
+
+            Jw = J * w[:, None]
+            try:
+                dp = -np.linalg.solve(Jw.T @ J + damp, Jw.T @ res)
+            except np.linalg.LinAlgError:
+                return None, 0, empty
+            if not np.all(np.isfinite(dp)):
+                return None, 0, empty
+            dp = np.clip(dp, -step_lim, step_lim)
+            p = p + dp
+            if abs(dp[0]) < 1e-4 and abs(dp[1]) < 1e-4 and abs(dp[2]) < 2e-4:
+                break
+
+    if not np.all(np.isfinite(p)):
+        return None, 0, empty
+    p[2] = _wrap_angle(p[2])
+
+    # Evaluate final photometric quality metrics at the converged full-resolution pose.
+    h_im, w_im = g2.shape
+    c, sn = float(np.cos(p[2])), float(np.sin(p[2]))
+    dx = X0 - p[0]
+    dy = Y0 - p[1]
+    Xc = c * dx + sn * dy
+    Yc = -sn * dx + c * dy
+    in_front = Xc > 0.04
+    invX = np.where(in_front, 1.0 / np.maximum(Xc, 0.04), 0.0)
+    u = G.CX - G.FX * Yc * invX - 0.5
+    v = G.CY - G.FX * Z0 * invX - 0.5
+    ok = in_front & (u >= 1.5) & (u <= w_im - 2.5) & (v >= 1.5) & (v <= h_im - 2.5)
+    n_ok = int(ok.sum())
+    if n_ok < 40:
+        return None, 0, {"zncc": -1.0, "inl15": 0.0, "n_ok": n_ok, "n_inl15": 0, "raw_rmse": 999.0}
+
+    ux = u[ok].astype(np.float32).reshape(-1, 1)
+    vy = v[ok].astype(np.float32).reshape(-1, 1)
+    It = cv2.remap(g2, ux, vy, cv2.INTER_LINEAR).ravel().astype(np.float64)
+    I0o = I0_full[ok]
+    I0m = I0o - I0o.mean()
+    Itm = It - It.mean()
+    denom = float(I0m.std() * Itm.std())
+    zncc = float(np.dot(I0m, Itm) / (n_ok * denom)) if denom > 1e-6 else -1.0
+    diff = It - I0o
+    n_inl15 = int(np.sum(np.abs(diff) < 15.0))
+    inl15 = float(n_inl15) / float(n_ok)
+    raw_rmse = float(np.sqrt(np.mean(diff * diff)))
+    metrics = {
+        "zncc": zncc,
+        "inl15": inl15,
+        "n_ok": n_ok,
+        "n_inl15": n_inl15,
+        "raw_rmse": raw_rmse,
+    }
+    if not np.isfinite(zncc) or not np.isfinite(raw_rmse):
+        return None, 0, empty
+    return p, n_inl15, metrics
+
+
+def prepare_target_pnp(target_views: list[np.ndarray],
+                       target_scans: list[Scan] | None = None) -> list[dict]:
+    """Precompute RootSIFT descriptors and lifted 3D wall points for the 4 target views.
+
+    Stored 3D points are in each target view's robot frame (X=fwd, Y=left, Z=up relative
+    to the target camera optical center) prior to applying the vertical offset dz.
+    """
+    from . import observe as O
+
+    if not target_views:
+        return []
+    sift, _ = _get_sift_v5()
+    cache = []
+    for v_idx, view in enumerate(target_views):
+        empty_entry = {
+            "view": v_idx,
+            "pts3": np.empty((0, 3), dtype=np.float64),
+            "desc": np.empty((0, 128), dtype=np.float32),
+        }
+        if view is None or view.size == 0:
+            cache.append(empty_entry)
+            continue
+        sc = (target_scans[v_idx]
+              if target_scans is not None and v_idx < len(target_scans) and target_scans[v_idx] is not None
+              else O.extract_subpixel(view, O.SUBPIX_TARGET_TOP_K, O.SUBPIX_TARGET_BOT_K))
+        gray = cv2.cvtColor(view, cv2.COLOR_BGR2GRAY) if view.ndim == 3 else view
+        h, w = gray.shape[:2]
+        dt = np.asarray(sc.depth, dtype=np.float64)
+        if len(dt) != w or w < 5:
+            cache.append(empty_entry)
+            continue
+        kps, desc = sift.detectAndCompute(gray, None)
+        if desc is None or not kps:
+            cache.append(empty_entry)
+            continue
+        pts3 = []
+        keep = []
+        for idx, kp in enumerate(kps):
+            u1, v1 = kp.pt
+            ui = int(round(u1))
+            if not (2 <= ui < w - 2):
+                continue
+            dd = dt[ui - 2:ui + 3]
+            if not np.all(np.isfinite(dd)):
+                continue
+            dm = float(dd.mean())
+            if float(dd.max() - dd.min()) > 0.04 * dm + 0.008:
+                continue
+            z = float(np.interp(u1, np.arange(ui - 2, ui + 3, dtype=np.float64), dd))
+            if z < 0.06 or z > 2.2:
+                continue
+            tp = G.CY - O.SUBPIX_TARGET_TOP_K / z
+            bt = G.CY + O.SUBPIX_TARGET_BOT_K / z
+            if not (tp + 2.5 < v1 + 0.5 < bt - 2.5):
+                continue
+            X = z
+            Y = z * (G.CX - (u1 + 0.5)) / G.FX
+            Z = z * (G.CY - (v1 + 0.5)) / G.FX
+            pts3.append((X, Y, Z))
+            keep.append(idx)
+        if not pts3:
+            cache.append(empty_entry)
+            continue
+        d_sel = desc[keep].astype(np.float32)
+        d_sel = np.sqrt(d_sel / np.maximum(d_sel.sum(axis=1, keepdims=True), np.float32(1e-12)))
+        cache.append({
+            "view": v_idx,
+            "pts3": np.asarray(pts3, dtype=np.float64),
+            "desc": d_sel,
+        })
+    return cache
+
+
+def _refine_planar_pnp_gn(pts3: np.ndarray, uv: np.ndarray, q_init: np.ndarray,
+                          huber_px: float = 0.8, max_iter: int = 12) -> np.ndarray | None:
+    """Huber-weighted Gauss-Newton for live pose q=[fwd, lat, yaw] in target view frame."""
+    q = np.asarray(q_init, dtype=np.float64).copy()
+    X, Y, Z = pts3[:, 0], pts3[:, 1], pts3[:, 2]
+    uo, vo = uv[:, 0], uv[:, 1]
+    n = len(X)
+    if n < 4:
+        return None
+    damp = np.diag([1e-4, 1e-4, 1e-4])
+    for _ in range(max_iter):
+        c, s = float(np.cos(q[2])), float(np.sin(q[2]))
+        dx = X - q[0]
+        dy = Y - q[1]
+        Xc = c * dx + s * dy
+        Yc = -s * dx + c * dy
+        if np.any(Xc <= 0.04):
+            ok = Xc > 0.04
+            if int(ok.sum()) < 4:
+                return None
+        else:
+            ok = slice(None)
+        xco, yco, zco = Xc[ok], Yc[ok], Z[ok]
+        inv_x = 1.0 / xco
+        inv_x2 = inv_x * inv_x
+        ru = (G.CX - G.FX * yco * inv_x - 0.5) - uo[ok]
+        rv = (G.CY - G.FX * zco * inv_x - 0.5) - vo[ok]
+        err = np.hypot(ru, rv)
+        w = np.where(err <= huber_px, 1.0, huber_px / np.maximum(err, 1e-9))
+
+        du_dX = G.FX * yco * inv_x2
+        du_dY = -G.FX * inv_x
+        dv_dX = G.FX * zco * inv_x2
+
+        m = len(xco)
+        Ju = np.empty((m, 3), dtype=np.float64)
+        Ju[:, 0] = -c * du_dX + s * du_dY
+        Ju[:, 1] = -s * du_dX - c * du_dY
+        Ju[:, 2] = yco * du_dX - xco * du_dY
+
+        Jv = np.empty((m, 3), dtype=np.float64)
+        Jv[:, 0] = -c * dv_dX
+        Jv[:, 1] = -s * dv_dX
+        Jv[:, 2] = yco * dv_dX
+
+        H = (Ju * w[:, None]).T @ Ju + (Jv * w[:, None]).T @ Jv + damp
+        g = (Ju * w[:, None]).T @ ru + (Jv * w[:, None]).T @ rv
+        try:
+            dq = -np.linalg.solve(H, g)
+        except np.linalg.LinAlgError:
+            return None
+        if not np.all(np.isfinite(dq)):
+            return None
+        dq = np.clip(dq, [-0.15, -0.15, -0.4], [0.15, 0.15, 0.4])
+        q = q + dq
+        if abs(dq[0]) < 1e-5 and abs(dq[1]) < 1e-5 and abs(dq[2]) < 2e-5:
+            break
+    if not np.all(np.isfinite(q)):
+        return None
+    q[2] = _wrap_angle(q[2])
+    return q
+
+
+def _invert_se2(q: np.ndarray) -> np.ndarray:
+    """Invert planar pose [fwd, lat, yaw] so live-in-target becomes target-in-live."""
+    th = _wrap_angle(-float(q[2]))
+    c, s = float(np.cos(th)), float(np.sin(th))
+    tx = -(c * float(q[0]) - s * float(q[1]))
+    ty = -(s * float(q[0]) + c * float(q[1]))
+    return np.array([tx, ty, th], dtype=np.float64)
+
+
+def pnp_se2_target(img: np.ndarray, target_cache: list[dict],
+                   view_indices: list[int] | None = None,
+                   dz: float = 0.050,
+                   min_inliers: int = 12) -> tuple[int, np.ndarray, int, float] | None:
+    """Zero-seed planar 3-DOF SE(2) RootSIFT PnP against precomputed target views.
+
+    Returns (best_v, motion_vec3, n_inliers, med_px_err) where motion_vec3 follows the
+    EXACT same img -> target_view[best_v] (dx_fwd, dy_lat, dyaw) convention as
+    direct_se2_vo_v5(), picking the highest-inlier view (>= min_inliers), or None.
+    """
+    if img is None or img.size == 0 or not target_cache:
+        return None
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+    if gray.shape[0] < 16 or gray.shape[1] < 16:
+        return None
+
+    sift, bf = _get_sift_v5()
+    k2, d2 = sift.detectAndCompute(gray, None)
+    if d2 is None or len(k2) < max(6, min_inliers):
+        return None
+    d2 = d2.astype(np.float32)
+    d2 = np.sqrt(d2 / np.maximum(d2.sum(axis=1, keepdims=True), np.float32(1e-12)))
+
+    K = np.array([[G.FX, 0.0, G.CX - 0.5], [0.0, G.FX, G.CY - 0.5], [0.0, 0.0, 1.0]], dtype=np.float64)
+    indices = range(len(target_cache)) if view_indices is None else view_indices
+    best = None
+    dz_f = float(dz)
+
+    for v_idx in indices:
+        if not (0 <= v_idx < len(target_cache)):
+            continue
+        entry = target_cache[v_idx]
+        d1 = entry.get("desc")
+        pts3_base = entry.get("pts3")
+        if d1 is None or pts3_base is None or len(d1) < max(6, min_inliers):
+            continue
+
+        fwd = bf.knnMatch(d2, d1, k=2)
+        bwd = bf.match(d1, d2)
+        back = {m.queryIdx: m.trainIdx for m in bwd}
+        pairs = [
+            (pair[0].trainIdx, pair[0].queryIdx)
+            for pair in fwd
+            if len(pair) == 2
+            and pair[0].distance < 0.77 * pair[1].distance
+            and back.get(pair[0].trainIdx) == pair[0].queryIdx
+        ]
+        if len(pairs) < max(6, min_inliers):
+            continue
+
+        i1 = np.fromiter((p[0] for p in pairs), dtype=np.int32, count=len(pairs))
+        i2 = np.fromiter((p[1] for p in pairs), dtype=np.int32, count=len(pairs))
+        pts3 = pts3_base[i1].copy()
+        # Shift vertical coords from target camera height to live camera height (target is dz lower).
+        pts3[:, 2] -= dz_f
+        uv2 = np.array([k2[j].pt for j in i2], dtype=np.float64)
+
+        obj = np.column_stack([-pts3[:, 1], -pts3[:, 2], pts3[:, 0]])
+        seeds = []
+        for flag in (cv2.SOLVEPNP_EPNP, cv2.SOLVEPNP_AP3P):
+            try:
+                ok, rvec, tvec, inl = cv2.solvePnPRansac(
+                    obj, uv2, K, None, iterationsCount=300, reprojectionError=2.2, flags=flag
+                )
+            except cv2.error:
+                continue
+            if not ok or inl is None or len(inl) < 6:
+                continue
+            R, _ = cv2.Rodrigues(rvec)
+            C = (-R.T @ tvec).ravel()
+            yaw = float(np.arctan2(-R[0, 2], R[0, 0]))
+            q0 = np.array([C[2], -C[0], yaw], dtype=np.float64)
+            if np.all(np.isfinite(q0)) and np.hypot(q0[0], q0[1]) <= 2.0:
+                seeds.append((q0, inl.ravel()))
+            if len(inl) >= max(min_inliers + 4, int(0.45 * len(pairs))):
+                break
+
+        view_best = None
+        for q0, inl_idx in seeds:
+            q1 = _refine_planar_pnp_gn(pts3[inl_idx], uv2[inl_idx], q0, huber_px=0.8, max_iter=12)
+            if q1 is None:
+                continue
+            c, s = float(np.cos(q1[2])), float(np.sin(q1[2]))
+            dx = pts3[:, 0] - q1[0]
+            dy = pts3[:, 1] - q1[1]
+            Xc = c * dx + s * dy
+            Yc = -s * dx + c * dy
+            with np.errstate(divide="ignore", invalid="ignore"):
+                ee = np.hypot(
+                    (G.CX - G.FX * Yc / Xc - 0.5) - uv2[:, 0],
+                    (G.CY - G.FX * pts3[:, 2] / Xc - 0.5) - uv2[:, 1],
+                )
+            mask = (Xc > 0.04) & (ee < 1.5)
+            n_inl = int(mask.sum())
+            if n_inl < min_inliers:
+                continue
+            q2 = _refine_planar_pnp_gn(pts3[mask], uv2[mask], q1, huber_px=0.5, max_iter=12)
+            if q2 is None or float(np.hypot(q2[0], q2[1])) > 1.2:
+                continue
+            c, s = float(np.cos(q2[2])), float(np.sin(q2[2]))
+            dx = pts3[:, 0] - q2[0]
+            dy = pts3[:, 1] - q2[1]
+            Xc = c * dx + s * dy
+            Yc = -s * dx + c * dy
+            with np.errstate(divide="ignore", invalid="ignore"):
+                ee = np.hypot(
+                    (G.CX - G.FX * Yc / Xc - 0.5) - uv2[:, 0],
+                    (G.CY - G.FX * pts3[:, 2] / Xc - 0.5) - uv2[:, 1],
+                )
+            mask = (Xc > 0.04) & (ee < 1.5)
+            n_inl = int(mask.sum())
+            if n_inl < min_inliers:
+                continue
+            # Require horizontal spread across matched wall points to avoid yaw hallucination.
+            if float(np.linalg.norm(np.std(pts3[mask, :2], axis=0))) < 0.018:
+                continue
+            med_err = float(np.median(ee[mask]))
+            if med_err > 2.0 or not np.isfinite(med_err):
+                continue
+            cand = (n_inl, -med_err, int(v_idx), _invert_se2(q2), med_err)
+            if view_best is None or cand[:2] > view_best[:2]:
+                view_best = cand
+
+        if view_best is not None and (best is None or view_best[:2] > best[:2]):
+            best = view_best
+
+    if best is None:
+        return None
+    return best[2], best[3], best[0], best[4]
+

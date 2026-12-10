@@ -11,7 +11,10 @@ approval for that specific attempt.
 Both modes run the map-quality gate (``quality.py``, cached in ``gridnav-quality.json``); an
 online run is refused before any session opens if a hard check fails (``--allow-bad-map``
 overrides). After an online run, ``records.py`` writes ``run-summary.json``, appends to
-``runs-index.jsonl`` and updates ``best-run.json`` only if the score improved.
+``runs-index.jsonl`` and updates ``best-run.json`` only if the score improved. Online runs
+save every camera frame by default (``--frames-every``) on a background thread and, after
+the record is written, ``make_run_video.py`` renders ``run-video.mp4`` and PNG key-frame
+stills (``--no-video`` skips).
 """
 from __future__ import annotations
 
@@ -30,6 +33,7 @@ sys.path.insert(0, str(ROOT / "source"))
 
 from gridnav import quality as Q, records as R  # noqa: E402
 from gridnav.agent import DEFAULT_PROFILE, PROFILES, GridNavAgent, mission_file, prepare  # noqa: E402
+from gridnav.make_run_video import FrameSaver, render as render_video  # noqa: E402
 from gridnav.target import split_views  # noqa: E402
 
 
@@ -60,7 +64,7 @@ def map_quality(data, cache, m, profile=DEFAULT_PROFILE):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--challenge", required=True)
     ap.add_argument("--data", type=Path)
     ap.add_argument("--cache", type=Path)
@@ -78,6 +82,11 @@ def main(argv=None):
                     help="disable automatic slip cutting during map build")
     ap.add_argument("--allow-bad-map", action="store_true",
                     help="run online even if the map-quality gate fails (not recommended)")
+    ap.add_argument("--frames-every", type=int, default=1, metavar="N",
+                    help="save every Nth camera frame to the run folder (default 1 = every step, for "
+                         "the run video; older runs saved every 5th; 0 = none)")
+    ap.add_argument("--no-video", action="store_true",
+                    help="do not render run-video.mp4 after the run")
     a = ap.parse_args(argv)
     data = a.data or ROOT / "data" / a.challenge
     cache = a.cache or ROOT / "cache" / a.challenge
@@ -106,36 +115,55 @@ def main(argv=None):
     print("max ticks before forced check-in:", max_ticks, flush=True)
     agent = GridNavAgent(m, run_dir, max_ticks=max_ticks, target_img=target_jpg, profile=a.profile)
     result, session_id = None, None
-    with connect(a.challenge) as session:
-        info = session.info
-        (run_dir / "session.json").write_text(json.dumps({
-            "session_id": info.session_id, "limits": asdict(info.limits),
-            "camera_matrix": np.asarray(info.camera.intrinsic_matrix).tolist(),
-            "challenge_id": a.challenge}, indent=2))
-        session_id = info.session_id
-        print("SESSION", info.session_id, flush=True)
-        mism = target_mismatch(info.targets, target_jpg)
-        print(f"goal photo mismatch vs target.jpg: {mism:.2f}", flush=True)
-        agent.setup(info)
-        if not np.isfinite(mism) or mism > 12.0:
-            session.abort("goal photos differ from the downloaded target.jpg")
-            print("ABORTED: goal photos differ from target.jpg", flush=True)
-            agent.finish(None)
-            return
-        obs = session.initial_observation
-        cv2.imwrite(str(run_dir / f"{obs.step:05d}.jpg"), obs.image)
-        while obs.steps_left > 0:
-            dec = agent.act(obs)
-            action, repeat = dec if isinstance(dec, tuple) else (dec, 1)
-            if int(action) & int(Action.CHECKIN):
-                result = session.checkin()
-                break
-            obs = session.step(action, int(repeat))
-            if obs.step % 5 == 0:
-                cv2.imwrite(str(run_dir / f"{obs.step:05d}.jpg"), obs.image)
-        else:
-            session.abort("step budget exhausted")
-    agent.finish(result)
+    frames = FrameSaver(run_dir, a.frames_every)   # background thread: the loop only copies each image
+    frame_warned = False
+
+    def capture_frame(obs) -> None:
+        nonlocal frame_warned
+        try:
+            frames.put(obs.step, obs.image)
+        except Exception as e:
+            if not frame_warned:
+                frame_warned = True
+                print(f"WARNING: camera frame capture failed at step {getattr(obs, 'step', '?')}: {e!r}",
+                      flush=True)
+
+    try:
+        with connect(a.challenge) as session:
+            info = session.info
+            (run_dir / "session.json").write_text(json.dumps({
+                "session_id": info.session_id, "limits": asdict(info.limits),
+                "camera_matrix": np.asarray(info.camera.intrinsic_matrix).tolist(),
+                "challenge_id": a.challenge}, indent=2))
+            session_id = info.session_id
+            print("SESSION", info.session_id, flush=True)
+            mism = target_mismatch(info.targets, target_jpg)
+            print(f"goal photo mismatch vs target.jpg: {mism:.2f}", flush=True)
+            agent.setup(info)
+            if not np.isfinite(mism) or mism > 12.0:
+                session.abort("goal photos differ from the downloaded target.jpg")
+                print("ABORTED: goal photos differ from target.jpg", flush=True)
+                return
+            obs = session.initial_observation
+            capture_frame(obs)
+            while obs.steps_left > 0:
+                dec = agent.act(obs)
+                action, repeat = dec if isinstance(dec, tuple) else (dec, 1)
+                if int(action) & int(Action.CHECKIN):
+                    result = session.checkin()
+                    break
+                obs = session.step(action, int(repeat))
+                capture_frame(obs)
+            else:
+                session.abort("step budget exhausted")
+    finally:
+        agent.finish(result)            # flush gridnav-trace.jsonl even if the session aborts/errors
+        try:
+            frames.close()
+            print(f"camera frames saved: {frames.saved}" + (f" ({frames.failed} failed)" if frames.failed else ""),
+                  flush=True)
+        except Exception as e:
+            print(f"WARNING: failed to finalize camera frames: {e!r}", flush=True)
     res = None
     if result is not None:
         res = json.loads(json.dumps(asdict(result), default=str))
@@ -151,6 +179,12 @@ def main(argv=None):
                          quota=quota, session_id=session_id)
     print("RUN SUMMARY", json.dumps(rec["trace"]), flush=True)
     print("best-run.json", "UPDATED" if rec["best_updated"] else "unchanged", flush=True)
+    if not a.no_video:
+        try:                            # after the record: a video failure never masks results/record
+            render_video(run_dir, stills=True)
+        except (Exception, SystemExit) as e:
+            print(f"WARNING: run video not rendered: {e!r} (retry: python source/gridnav/make_run_video.py {run_dir})",
+                  flush=True)
 
 
 if __name__ == "__main__":
