@@ -1,142 +1,200 @@
-# ROB-GY 6203 Final Project — Mock Report (`vis_neon`, 51×51 Challenge)
+# ROB-GY 6203 Final Report — mock on the 51×51 challenge `70594c50463a`
 
-> [!IMPORTANT]
-> **Challenge ID vs. Run ID Note:** `7146171f24c8` is our **`neon_v3` Run / Session ID** (`10.0/10`, `0.51 cm`, `0.08°`, `594` steps) on the **`51×51` Challenge ID `70594c50463a`**. Because Slide 3 & Slide 7 are spot-checked against submitted code, this mock report selects our flagship **`neon_v4` Run ID `545f81b75788`** (`10.0/10`, `526` steps, `0.93 cm`, `0.64°`, `SPL 1.000`, `5.06 s` think) so every threshold matches the latest `neon_v4` code **100% verbatim**, while **all 6 server runs on `70594c50463a`** — including **`7146171f24c8`** — are listed on Slide 6.
-
-> [!TIP]
-> **Projected Rubric Score:** **`(25.0 + 10.0) × (1 + 0.08×1.0 + 0.08×1.0 + 0.04×1.0) = 35.0 × 1.20 = 42.00 / 42.00`**
-> All strict rubric limits are verified below: Problem = **57 words** (≤ 60), Own Idea = **46 words** (≤ 50), 100% of References tagged with Function numbers `1–6`, all 6 server runs listed with exact server figures, and 3 distinct navigation paradigms benchmarked head-to-head (`M = 1.0`).
+This is the report rehearsed on a practice challenge, in the order of the course's
+7-slide template. Paste-ready text with word counts is in
+[`SLIDES_PASTE.md`](SLIDES_PASTE.md). Everything marked **TODO(final)** must be replaced
+with the official Final Challenge values once the scored run has been made (with the user's
+explicit approval). Every other number below comes from `results/live_runs_summary.json`,
+which matches the server's `result.json` files (check with `python results/verify_ledger.py`).
 
 ---
 
-## Slide 1 — Title & Declaration
+## Slide 1 — Title and Declaration
 
-**Title:** Robot Perception Course Project — Final Report: `vis_neon`  
-**Team:** `[Team Member 1 Name] (NetID1)` · `[Team Member 2 Name] (NetID2)`
+**Robot Perception Course Project**
+**Final Report: TODO(team)[Team Name]**
+TODO(team)[Team Member1 Name] (TODO(team)NetID1)
+TODO(team)[Team Member2 Name] (TODO(team)NetID2)
 
 | Declaration | Your answer |
 |---|---|
-| **Challenge ID** | `70594c50463a` *(Mock Final Challenge — 51×51 Extra Large; replace with official Final Challenge ID once run)* |
-| **Selected run ID** | `545f81b75788` *(flagship `neon_v4`, `10.0/10`, marked with `*` on Slide 6; `7146171f24c8` is Run 5 `neon_v3` on the same challenge)* |
-| **Autonomous or human in the loop** | **Fully autonomous** (zero human steps for goal selection, routing, driving, or check-in) |
-| **AI tools used** | Antigravity AI coding assistant used for C99 A\* / micro-docking implementation, `DVO-SE2` / `GNC-DCS` prototyping, offline benchmarking scripts, and report drafting; all code and results were tested and verified locally and on the evaluation server. |
+| Challenge ID | TODO(final)[Final Challenge ID] *(mock: `70594c50463a`, 51×51 practice challenge)* |
+| Selected run ID | TODO(final)[Final Run ID, marked * on slide 6] *(mock: `545f81b75788`, neon_v4, 10.0/10)* |
+| Autonomous or human in the loop | Autonomous. A person only launches `run_challenge.py` (offline prepare, then the approved online run). No person chooses the goal or route, drives, or checks in. |
+| AI tools used | Antigravity coding agent (Gemini): drafted code (C99 A\*, DVO-SE2 servo, benchmarks), audited code and results, and drafted the report. We verified every result locally and on the server. |
 
 ---
 
-## Slide 2 — Description of the Problem and References *(2 pts)*
+## Slide 2 — Description of the Problem and References (2 pts)
 
-### Problem *(1 pt — **57 words**, limit ≤ 60 words)*
+### Problem (1 pt) — 48 words (limit 60)
 
-> Navigate an autonomous robot from spawn to a goal pose in an unknown 2D maze using only 320×240 monocular RGB frames, unposed offline exploration recordings, four 90°-spaced target photos (`target.jpg`), and discrete action kinematics—with zero ground-truth state. Success requires issuing `Action.CHECKIN` within tight position and heading tolerances of the goal while maximizing path efficiency (`SPL = 1.000`).
+> Drive a simulated robot from its spawn to a hidden goal pose in an unseen maze, using only 320×240 RGB frames, the offline exploration recordings and four goal photos. Success: CHECKIN within 0.10 m and 10° of the goal (arrival requires ≤0.20 m, ≤20°) with SPL ≥ 0.95.
 
-### References *(1 pt — every reference names Function 1–6)*
+### References (1 pt)
 
 | Paper, tool or library | Used in function (1 to 6) |
 |---|---|
-| **OpenCV (`cv2`)** — SIFT feature extraction, CLAHE, image pyramids, Gaussian filtering (`opencv.org`) | **Functions 2, 3, 4, 6** |
-| **Arandjelović & Zisserman (2012)** — *Three things everyone should know to improve object retrieval* (RootSIFT L1-normalize + square-root descriptors) | **Functions 4, 6** |
-| **NumPy & SciPy** — `sliding_window_view`, `distance_transform_edt`, `csgraph.dijkstra`, sparse `spsolve` (`scipy.org`) | **Functions 1, 2, 3, 4, 5** |
-| **Engel, Sturm & Cremers (2013)** — *Semi-Dense Visual Odometry for a Monocular Camera* (direct photometric Gauss-Newton alignment adapted to planar SE(2) wall depths with `dz` offset) | **Functions 2, 3, 6** |
-| **Agarwal et al. (2013) & Yang et al. (2020)** — *Dynamic Covariance Scaling (DCS)* & *Graduated Non-Convexity (GNC)* (robust outlier-rejecting SE(2) pose-graph optimization) | **Function 3** |
-| **Hart, Nilsson & Raphael (1968)** — *A Formal Basis for the Heuristic Determination of Minimum Cost Paths* (extended to C99 continuous-action A\* & 5 mm micro-docking) | **Function 5** |
-| **Kalman (1960)** — *A New Approach to Linear Filtering and Prediction Problems* (scan-to-map EKF & 3-DOF diagonal Kalman goal-servo filter) | **Functions 2, 6** |
+| OpenCV (`cv2`): SIFT + BFMatcher, `pyrDown`, `Sobel`, `remap` | 3, 4, 6 |
+| Arandjelović & Zisserman (2012), *Three things everyone should know to improve object retrieval* (RootSIFT) | 4, 6 |
+| NumPy & SciPy: `sliding_window_view`, `ndimage.distance_transform_edt`, `csgraph.dijkstra` | 1, 2, 3, 5 |
+| Engel, Sturm & Cremers (2013), *Semi-Dense Visual Odometry for a Monocular Camera* (direct photometric alignment, adapted to planar SE(2)) | 3, 6 |
+| Hart, Nilsson & Raphael (1968), *A Formal Basis for the Heuristic Determination of Minimum Cost Paths* (A\*) | 5 |
+| Kalman (1960), *A New Approach to Linear Filtering and Prediction Problems* | 2, 6 |
+
+Tag evidence, from the code:
+- **OpenCV.** `cv2.cvtColor` in `build_map.py:106`. `vo_v2.direct_se2_vo` uses `pyrDown`, `Sobel` and `remap`; it runs in `build_map` (function 3) and in the servo (function 6). `cv2.SIFT_create`/`BFMatcher` are in `wall_localization.py:99,157`, called by `target.localize_visual` (function 4) and `agent._goal_relative` (function 6).
+- **RootSIFT.** `wall_localization.py:128`.
+- **NumPy/SciPy.**
+  - `observe.py` is pure NumPy (function 1).
+  - `sliding_window_view` is in `track.py:150` (function 2).
+  - `mapping.WallEvidence` and the `planner.Clearance` EDT (`planner.py:95`) belong to function 3.
+  - `csgraph.dijkstra` (`planner.py:143`) belongs to function 5.
+- **Kalman.** `track.Tracker` (covariance-weighted update, function 2) and `use_kalman_servo` (`agent.py`, function 6).
 
 ---
 
-## Slide 3 — Method: the Six Functions *(4 pts)*
+## Slide 3 — Method: the Six Functions (4 pts)
 
-*(All constants below are verified verbatim against `source/gridnav/` for profile `neon_v4`, Run `545f81b75788`.)*
+Constants are for profile `neon_v4` (`source/gridnav/agent.py` `PROFILES["neon_v4"]`).
+TODO(final): if the final run uses `opus_v5`, add its check-in changes to row 6 (see [`README.md`](../README.md#2-run-on-a-challenge)).
 
-| Function (pts) | 1. Technique | 2. Input → Output | 3. Key parameter, with value (matches code) | 4. Why this choice (tied to this maze / data) |
+| Function (points) | Technique | Input to output | Key parameter, with value | Why this choice |
 |---|---|---|---|---|
-| **1. Perception** *(0.5)* | Horizon-sliced `float32` monocular wall-edge segmentation (`sky_mask` + checkerboard `floor_mask`) with 3-px run filtering | `320×240` BGR frame → `Scan(top, bottom, depth, weight)` (320 metric rays) | `WALL_ABOVE = 0.0910 m`, `CAM_ABOVE_FLOOR = 0.211 m`, `FX = 92.0`, `sky thresh = 244`, `floor tol = 9.0`, slice `[:123]` / `[117:]` | Constant maze wall height gives a texture-invariant 2D LiDAR scan immune to repeating wallpaper; horizon slicing + `float32` cuts runtime `4.65 → 0.57 ms` (`8.2×`, `0.00e+00` diff). |
-| **2. Localization** *(1.0)* | Closed-form vectorized 2×2 PCA wall normals + Huber point-to-line Gauss-Newton EKF against `1 cm` `MapField`, jump gate, and dormant 360° global recovery | Action `(v, w)` + `Scan` + `MapField` → refined SE(2) pose `(x, y, θ)` & `3×3` covariance | `k = 4` (9-col PCA), `gate = 0.06 m`, Huber `z < 2.0`, reject if `rms > 3.0` or `(rms > 1.6 & jump > 0.07 m)`, global recover at `rej_streak ≥ 3` | Vectorized PCA cuts `_orient` `5.87 → 0.15 ms` (`40.3×`); axis-aligned wall normals prevent corridor sliding; dormant recovery snaps back from `+57 cm / 180°` kidnappings in `~160 ms` at `0 ms` healthy cost. |
-| **3. Environment representation** *(0.5)* | Offline multi-pass `0.40 m` lattice SLAM with 5-tick `DVO-SE2` VO, front-cone scrape gating, prefix-sum slip trimming, log-odds `occ` grid (`98.9%` cov), and online `_verify_walls()` | Unposed `traj_0..4` recordings (`9,155` 5-tick frames) → cropped `51×51` `occ`/`known` + `1 cm` `Clearance` EDT & `MapField` | `CELL = 0.20 m`, `LATTICE = 0.40 m`, front-cone scrape `depth[100:220] < 0.13 m`, online `verify_range = 1.85 m`, wall vote `≥ 25` (`2.5×` margin) | 5-tick jumps (`~15 cm / 17°`) break sparse ORB (`8.5%` outliers), while `DVO-SE2` hits `100%` cov / `0%` outliers; front-cone gating fixed the `-0.40 m` corridor shortening on `51×51` (`98.9%` cov, `0` unknown path cells). |
-| **4. Goal localization** *(1.0)* | Coarse-to-fine 360° raycast depth matching (`nb = 720 → 2880`) + offline **Joint Geometric–Visual** RootSIFT confirmation against tracked exploration keyframes | 4-view `target.jpg` + `occ` + `gridnav-map.npz` (`poses_traj_*`) → map-frame goal `(x_g, y_g, θ_g)` & cell `[33, 20]` | `TARGET_TOP_K = 13.00`, `TARGET_BOT_K = 14.89`, `max_range = 3.0 m`, keyframe radius `0.65 m` (`qual ≥ 100`), `inliers ≥ 14`, `joint_cost = geo − min(3.0, 0.025·inl)` | Target photos sit `0.048 m` lower than live camera; depth matching gives `goal_cost = 0.525` (margin `5.54`), and offline RootSIFT (`77` inliers on `51×51`) kills symmetric-room aliasing and cuts pre-tick-0 goal error to `0.04 cm`. |
-| **5. Planning and control** *(0.5)* | Compiled C99 exact continuous-action A\* (`plan_route_c`, `eps = 1.00`) with soft ESDF wall centering, C99 `string_pull_c`, local repairs (`+30` ticks), and C99 5 mm tube-free `micro_dock_c` | `(x, y, θ)`, `goal`, `Clearance` → exact action bitmasks (`F, F+L, F+R, L, R, B, B+L, B+R`) | `clearance = 0.10 m`, `clr_pref = 0.135 m`, `clr_weight = 35.0`, `plan_eps = 1.00`, `replan_eps = 1.08`, `micro_res = 0.005 m`, `aim_yaw_tol = 0.032 rad` (`≥ TURN/2`) | Curved `FWD+TURN` arcs beat the 829-tick Manhattan reference by 303 ticks (`526` live, `SPL 1.000`); C99 is `35×` faster (`~35 ms`); `0.032 rad` yaw floor eliminates discrete `TURN=0.06` unreachable dead zones (`0` `CHECKIN-noplan`). |
-| **6. Check-in decision** *(0.5)* | Live→Target **Direct SE(2) Photometric Goal Servo (`DVO-SE2`)** with `dz = +0.048 m` + RootSIFT fallback, fused in a 3-DOF diagonal Kalman filter with plan-endpoint hysteresis | Live RGB + `Scan` + 4 target views (within `SERVO_RANGE = 0.40 m`) → `Action.CHECKIN` when live photo confirms arrival | `dz = +0.048 m`, `n_pts = 750`, `n_ok ≥ 80`, `rmse ≤ 0.45`, `servo_pos_tol = 0.0085 m`, `servo_yaw_tol = 0.034 rad`, `tight_ticks = 16`, `relaxed_pos_tol = 0.018 m` | Warping live→target across `dz = +0.048 m` aligns directly to `target.jpg` in `~4 ms` (`32` photo frames on `51×51`), and Kalman endpoint hysteresis cut approach ticks from `138 → 58` while landing at `0.93 cm / 0.64°`. |
+| 1 Perception (0.5) | Horizon-sliced `float32` wall-edge segmentation (sky mask + checkerboard floor mask, 3-px run filter) | 320×240 BGR frame → `Scan(top, bottom, depth, weight)`, 320 metric rays | `WALL_ABOVE = 0.0910 m`, `FX = 92.0`, sky thresh 244, floor tol 9.0 | Fixed wall height turns wall edges into a texture-invariant 2-D LiDAR scan that ignores repeated wallpaper. Slicing cut the time from 4.65 to 0.57 ms per frame with identical output. |
+| 2 Localization (1) | Vectorized 2×2 PCA wall normals + Huber point-to-line Gauss-Newton update against a 1 cm `MapField`, jump gate, dormant 360° recovery | Action + `Scan` + `MapField` → SE(2) pose and 3×3 covariance | `k = 4`, Huber `z < 2.0`, reject if `rms > 3.0` or (`rms > 1.6` and jump `> 0.07 m`), recovery at `rej_streak ≥ 3` | Axis-aligned normals stop corridor sliding. PCA vectorization cut `_orient` from 5.87 to 0.15 ms. Recovery is dormant (0 triggers in 23 live runs). In offline tests it recovered a +57 cm/125° teleport or a 180° spin in 154–177 ms. |
+| 3 Environment representation (0.5) | Offline multi-pass 0.40 m lattice SLAM with 5-tick DVO-SE2 VO, front-cone scrape gating, prefix-sum slip trimming, log-odds wall evidence; built before tick 0, checked online by `_verify_walls` | Unposed `traj_0..4` recordings → cropped `occ`/`known` grid + 1 cm `Clearance` EDT and `MapField` | `CELL = 0.20 m`, `LATTICE = 0.40 m`, scrape if `depth[100:220] < 0.13 m`, `verify_range = 1.85 m`, wall vote `≥ 25` with 2.5× margin | 5-tick jumps (~15 cm/17°) break sparse ORB (8.5 % outliers). DVO-SE2 tracked 100 % with 0 % outliers. Front-cone gating removed the −0.40 m corridor error on 51×51 (98.9 % coverage, 0 unknown cells on the path). |
+| 4 Goal localization (1) | Coarse-to-fine 360° raycast depth matching of the 4 target views, then RootSIFT refinement against tracked exploration keyframes | `target.jpg` (4 views) + map + keyframe poses → goal `(x, y, θ)` | `TARGET_TOP_K = 13.00`, `TARGET_BOT_K = 14.89`, keyframe radius 0.65 m (`qual ≥ 100`), `inliers ≥ 14` | Target photos sit 0.048 m below the live camera, so depth matching uses a rescaled K (13.00/14.89). On 51×51 it wins at cost 0.525 (margin 5.54). RootSIFT refinement moved the goal 0.37–1.00 cm on the 4 grids. On 4 unseen mazes with known occupancy (`rgb_gauntlet.py`), closed-loop RGB tracking, target localization, planning and docking reached 0.55 cm median arrival error. |
+| 5 Planning and control (0.5) | C99 continuous-action A\* (`plan_route_c`) with soft ESDF wall centering, local repair, and C99 5 mm `micro_dock_c` | Pose, goal, `Clearance` → action sequence (F, F+L, F+R, L, R, B, B+L, B+R) | `clearance = 0.10 m`, `clr_pref = 0.135 m`, `plan_eps = 1.00`, `micro_res = 0.005 m`, `aim_yaw_tol = 0.032 rad` (≥ TURN/2) | Curved F+turn arcs beat the 829-tick reference by 303 ticks on 51×51 (526 live steps, SPL 1.000). The C99 initial plan takes 0.14 s, against 1.14 s in Python. The 0.032 rad floor removes unreachable headings (0 CHECKIN-noplan in 8 neon_v4 server runs). |
+| 6 Check-in decision (0.5) | Live→target direct SE(2) photometric servo (DVO-SE2, `dz = +0.048 m`) with RootSIFT fallback, fused in a 3-DOF Kalman filter | Live RGB + 4 target views (within 0.40 m) + map pose → `CHECKIN` when the photo estimate confirms arrival | `servo_pos_tol = 0.0085 m`, `servo_yaw_tol = 0.034 rad`, `tight_ticks = 16`, `relaxed_pos_tol = 0.018 m`, map distance ≤ 5 cm | Photo confirmation is at least 2× inside the 0.10 m/10° top tier. The worst of the 22 successful server runs was 1.52 cm/2.39°. The Kalman filter cut approach ticks from 138 to 58 on 51×51 (0.93 cm/0.64°). |
 
 ---
 
-## Slide 4 — Method in Figures *(part of Method — supports Clarity `C = 1`)*
+## Slide 4 — Method in Figures (part of Method)
 
-![51x51 Reconstructed Occupancy Map and Live Execution with Docking Zoom](assets/report_fig1_51x51_map_and_run.png)
+| Figure 1 | Figure 2 |
+|---|---|
+| ![51x51 map](assets/slide4_fig1_51x51_map.png) | ![51x51 live run](assets/slide4_fig2_51x51_live_run.png) |
+| **Caption:** The 51×51 occupancy map was built offline only from the exploration recordings: 7,908 tracked 5-tick frames (blue), 98.9 % coverage. Depth matching plus RootSIFT puts the goal at cell [33, 20] (red, cost 0.525, margin 5.54). The pre-fix map put it 0.40 m short at [31, 20] (orange ×). | **Caption:** Server run `545f81b75788` (neon_v4, orange) follows the 512-tick C99 plan (blue dashed) and checks in after 526 steps (SPL 1.000) at 0.93 cm/0.64°. Inset: the Kalman servo docks in 58 approach ticks; neon_v3 took 138. |
 
-- **Figure 1 Caption (Left):** Reconstructed `51×51` occupancy grid for Challenge `70594c50463a` built purely from 5-tick/frame exploration RGB recordings (`7,908` clean tracked frames across `traj_0..4`, **`98.9%` map coverage**, `0` unknown cells on path). Joint Geometric–Visual localization locks onto goal cell `[33, 20]` (`goal_cost = 0.525`, look-alike margin `5.54`, `77` RootSIFT inliers), correcting Attempt 1's `-0.40 m` corridor shift (`[31, 20]`, amber `×`).
-- **Figure 2 Caption (Right):** Live closed-loop execution of flagship **`neon_v4`** (`545f81b75788`, orange) tracking the C99 `eps = 1.00` ESDF optimal plan (`512` ticks, blue dashed) across the entire `10 m × 10 m` maze in **`526` ticks (`SPL = 1.000`, `8.9 cm` min clearance, `5.06 s` total think, `0` rejected localizations)**. The `±0.36 m` docking inset shows how `neon_v4`'s 3-DOF Kalman filter + C99 5 mm `micro_dock_c` eliminates `neon_v3`'s median replan churn (`138 → 58` approach ticks) and checks in cleanly at **`0.93 cm / 0.64°`**.
+TODO(final): regenerate both figures for the Final Challenge map and selected run.
 
 ---
 
-## Slide 5 — Approaches Tried and Your Own Idea *(Bonus Factors `M = 1.0`, `N = 1.0`)*
+## Slide 5 — Approaches Tried and Your Own Idea
 
-### Head-to-Head Comparison of Distinct Navigation Paradigms
-*(Evaluated on an identical fresh `31×31` local maze `seed=202`, 3 noisy 3-tick exploration routes with `student_files=True`, identical `DEFAULT_NOISE` motion noise, `budget = 1,500`, `ref = 886` ticks, zero ground truth — plus live `51×51` server results.)*
+Local comparison: one fresh 31×31 maze (seed 202), 3 noisy exploration routes, the same motion noise, a 1,500-step budget, reference 886 ticks.
 
-| Approach (Distinct Paradigm) | Idea | Result (Score, Steps, Dist, Speed) | Why kept or dropped |
+| Approach | Idea | Result (score, steps) | Why kept or dropped |
 |---|---|---|---|
-| **1. Course Baseline: RootSIFT + VLAD Topological Graph** (`vlad.py`, `baseline_agent.py`) | Global VLAD retrieval (`k = 128`) + visual-shortcut similarity graph + Dijkstra action replay; no metric geometry | Local: **`0.0/10`**, `1,500` steps (`budget_exhausted`), `606.4 cm` off, `28.4 s` think. On `51×51` goal loc: `223.1 s`, `9.3 cm` top-1 error, no heading | **Dropped:** Repeating wallpaper collapses VLAD similarity (`0.229`); open-loop graph replay diverges under motion noise and lacks metric goal pose. |
-| **2. Topological Visual Keyframe Graph + Local RootSIFT Servo** (`VisualMap` + `PerceptionAgent`, `autonomous_agent.py`) | Sparse keyframe pose graph (`1,330` nodes, `stride=4`) with RootSIFT relative poses + local `motion_toward()`; no occupancy map or A\* | Local: **`0.0/10`**, `1,500` steps (`disconnected-map`), `608.3 cm` off, `126.2 s` build, `42.3 s` think (`141 ms/tick`) | **Dropped:** Sparse keyframe matching breaks across noisy 3-tick/5-tick jumps, leaving disconnected graph components and `42×` higher per-tick compute. |
-| **3. Metric Lattice-SLAM + Python Weighted A\* + RootSIFT Servo** (`gridnav` `neon` v1 → `neon_v2`) | Monocular wall-edge LiDAR + `0.40 m` lattice SLAM + Python weighted A\* (`eps = 1.08`) + RootSIFT median servo | Local: **`10.0/10`**, `605` steps, `1.67 cm`, `4.87 s` think. Live `51×51` (`fedcd5faa711`): **`10.0/10`**, `556` steps, `1.52 cm`, `19.16 s` think, `1,331 ms` peak | **Upgraded:** Solved all 4 grids (`10/10`), but pure-Python A\* had `1.3–2.3 s` spikes, unvectorized perception burned `11.4 ms/tick`, and `v2` hit `CHECKIN-noplan`. |
-| **4. Metric Lattice-SLAM + `DVO-SE2` + C99 Exact A\* & 5 mm Micro-Dock + Kalman** (`gridnav` **`neon_v4`**) | Vectorized `1.6 ms` perception/EKF + cross-height `DVO-SE2` (`dz=+0.048 m`) + Joint Vis-Geo target + C99 `eps=1.00` ESDF A\* & 5 mm `micro_dock_c` + Kalman servo + 360° recovery | Local: **`10.0/10`**, **`545` steps**, **`1.06 cm / 0.36°`**, `1.83 s` think (`3.4 ms/t`). Live `51×51` (`545f81b75788`): **`10.0/10`**, **`526` steps**, **`0.93 cm / 0.64°`**, **`5.06 s` think (`174 ms` peak)**; `48/48` CRN (`100%`) | **Kept (Flagship):** `23×` faster than Approach 2, `3.8×` faster than `v1` on `51×51`, `0` `CHECKIN-noplan`, `0` collisions, and resilient to symmetric rooms & kidnapping. |
+| Course baseline: RootSIFT + VLAD graph | VLAD retrieval (k = 128) + visual shortcut graph + action replay | 0.0/10, 1,500 steps (budget exhausted, 6.06 m off) | Dropped: repeated wallpaper collapses VLAD similarity (0.229); open-loop replay drifts. |
+| Topological keyframe graph + RootSIFT servo | Sparse keyframe graph (1,330 nodes) + local relative-pose servo | 0.0/10, 1,500 steps (graph disconnected, 6.08 m off) | Dropped: matching fails across 3–5-tick jumps; 141 ms/tick. |
+| Metric lattice SLAM + Python A\* (neon v1) | Wall-edge LiDAR + lattice SLAM + weighted A\* + RootSIFT servo | 10.0/10, 605 steps; server 51×51 10.0/10, 556 steps | Upgraded: Python A\* spikes of 1.3–2.3 s. |
+| Metric lattice SLAM + DVO-SE2 + C99 A\* + Kalman (neon_v4) | Above + DVO-SE2 VO/servo, C99 A\* + 5 mm micro-dock, Kalman check-in | 10.0/10, 545 steps; server 8/8 runs 10.0/10 (51×51: 526 steps) | Kept: fastest (5.06 s total think on 51×51 vs 19.16 s), 0 CHECKIN-noplan. |
 
-*(Supporting VO Paradigm Ablation on 75 ground-truth 5-tick pairs: Legacy ORB `94.7%` cov / `8.5%` outliers / `14.4 ms` vs. RootSIFT `73.3%` cov / `0%` out / `28.4 ms` vs. **`DVO-SE2` `100.0%` cov / `0.0%` out / `0.56 cm` / `5.8 ms`** vs. `ORB+DVO Hybrid` `100.0%` / `0.0%` / `0.49 cm`.)*
+![Approaches and evolution](assets/report_fig2_approaches_and_evolution.png)
 
-![Distinct Approaches, 5-Tick VO Paradigms, and Live 51x51 v1-to-v4 Evolution](assets/report_fig2_approaches_and_evolution.png)
+### Your own idea — 42 words (limit 50)
 
-### Your Own Idea *(≤ 50 words — **46 words**, drives Novelty `N = 1.0`)*
-
-> We replace the VLAD baseline with monocular wall-edge-to-LiDAR lattice SLAM, cross-height Direct SE(2) Photometric Odometry/Servoing (`dz=+0.048 m`), and C99 continuous A\* plus 5 mm micro-docking enforcing the `TURN/2` yaw-reachability floor. This lifts score `0→10/10` (vs VLAD/VisualMap), cuts `51×51` live think `3.8×` (`19.2→5.1 s`), and eliminates `CHECKIN-noplan`.
+> Treat each RGB frame as a 2-D LiDAR: fixed wall height turns wall edges into metric depth, enabling lattice SLAM, metric A*, photometric docking. On one local maze VLAD and keyframe-graph baselines scored 0/10, ours 10/10; 8/8 neon_v4 server runs scored 10/10.
 
 ---
 
-## Slide 6 — Results and Failure Analysis *(2 pts)*
+## Slide 6 — Results and Failure Analysis (2 pts)
 
-### Results *(1 pt — ALL 6 server runs on Challenge `70594c50463a`, matching exact server records; selected run marked `*`)*
+### Results (1 pt): every server run on the reported challenge; selected run marked *
 
-| Run ID (Session) | Profile | Score /10 | Steps | Distance (m) | Heading (deg) | SPL | Think Total / Peak | Final Action |
-|---|---|---:|---:|---:|---:|---:|---:|---|
-| `4014f8c1b137` | `neon` (pre-fix) | `0.0` (`failed`) | `582` | `N/A` *(~0.40 m)* | `N/A` | `0.000` | `20.54 s / 1826 ms` | `CHECKIN-noplan` (`65` rej) |
-| `fedcd5faa711` | `neon` (v1) | `10.0` (`perfect`) | `556` | `0.0152` | `0.53` | `1.000` | `19.16 s / 1331 ms` | `CHECKIN` |
-| `f0aa86f08a87` | `neon_v2` | `10.0` (`perfect`) | `581` | `0.0077` | `0.26` | `1.000` | `19.71 s / 1551 ms` | `CHECKIN` |
-| `2997400be86b` | `neon_v2` | `10.0` (`perfect`) | `559` | `0.0138` | `1.61` | `1.000` | `17.66 s / 535 ms` | `CHECKIN-noplan` |
-| `7146171f24c8` | `neon_v3` | `10.0` (`perfect`) | `594` | `0.0051` | `0.08` | `1.000` | `17.94 s / 209 ms` | `CHECKIN` (`138` appr) |
-| **`*545f81b75788*`** | **`neon_v4` (Selected)** | **`10.0` (`perfect`)** | **`526`** | **`0.0093`** | **`0.64`** | **`1.000`** | **`5.06 s / 174 ms`** | **`CHECKIN` (`58` appr)** |
+TODO(final): replace this table with every server run on the Final Challenge, failed or aborted runs included.
 
-*(Cross-grid generalization verified live with `neon_v4`: `21×21` `9c99e8e0105f` `10.0/10` `324t` `2.32 s`; `31×31` `a3cf645d48af` `10.0/10` `653t` `0.67 cm / 0.20°` `5.41 s`; `41×41` `e7f01c018c69` `10.0/10` `445t` `4.99 s` — 4/4 `10.0/10`, `17.78 s` combined think, `0` `CHECKIN-noplan`, `0` rejected.)*
+| Run ID | Score /10 | Steps | Distance (m) | Heading (deg) | SPL |
+|---|---:|---:|---:|---:|---:|
+| 4014f8c1b137 | 0.0 | 582 | — | — | 0.000 |
+| fedcd5faa711 | 10.0 | 556 | 0.0152 | 0.53 | 1.000 |
+| f0aa86f08a87 | 10.0 | 581 | 0.0077 | 0.26 | 1.000 |
+| 2997400be86b | 10.0 | 559 | 0.0138 | 1.61 | 1.000 |
+| 7146171f24c8 | 10.0 | 594 | 0.0051 | 0.08 | 1.000 |
+| 545f81b75788 * | 10.0 | 526 | 0.0093 | 0.64 | 1.000 |
+| 7426735b0d2a | 10.0 | 545 | 0.0085 | 1.08 | 1.000 |
 
-### Failure Analysis *(1 pt — Cause + Log/Numeric Evidence + Verified Fix)*
+### Failure analysis (1 pt)
 
-![Failure Analysis: Attempt 1 Full-FOV Scrape Shift and Discrete Turn Lattice Reachability](assets/report_fig3_failure_analysis.png)
-
-1. **Failure 1 — Attempt 1 (`4014f8c1b137`, `0.0/10`, `-0.40 m` Map Corridor Shortening):**
-   - **Cause:** During 5-tick/frame SLAM mapping, full-FOV scrape detection (`np.nanmin(sc.depth) < 0.11`) triggered falsely whenever the robot drove straight while hugging a parallel side wall (peripheral rays at `±55°`), clamping forward prior steps from `0.15 m` down to `0.055 m` and collapsing corridor `c = 1` by `-0.40 m` (one full room).
-   - **Evidence:** Attempt 1's map localized the goal at `[31, 20]` (`y = 6.20 m`) instead of `[33, 20]` (`y = 6.60 m`). Trace log: `tick 104: {"pose": [0.2447, 4.3986, 0.8533], "loc": {"n": 176, "rms": 3.567, "rejected": true}}` (first of **`65` rejected localizations**), terminating at `tick 582: {"pose": [3.9944, 6.1899, -1.7261], "dg": 0.0116, "action": "CHECKIN-noplan"}` with **`photo_frames = 0`**.
-   - **Fix & Result:** Restricted scrape detection in `build_map.py` to the front cone only (`sc.depth[100:220] < 0.13`, `mid < 0.16`, or `len(q) < 20`) and added `DVO-SE2` VO tracking. Map coverage jumped to `98.9%` (`0` unknown path cells), immediately lifting Runs 2–6 to **`10.0/10` (`0` rejections)**.
-2. **Failure 2 — Docking `CHECKIN-noplan` & `138`-Tick Approach Churn (`v2`/`v3`):**
-   - **Cause:** Because simulator turns are quantized to `TURN = 0.06 rad`, setting `aim_yaw_tol = 0.024 < TURN/2 = 0.030 rad` in `neon_v3` left **20% of goal headings mathematically unreachable** by any action sequence, causing 80k-node timeouts (`CHECKIN-noplan` on `41×41`, `91.7%` on `31×31` CRN). Additionally, a 7-frame sliding median cleared `plan_actions` on minor shifts, causing **`138` approach ticks (`96` photo frames)** on Run `7146171f24c8`.
-   - **Evidence:** Stress test `sub_cm_touchup_9mm` (`Δθ₀ = 0.03 rad`) timed out at `80,001` nodes (`46.56 ms`) under `tol = 0.022`; Run `7146171f24c8` spent `138` ticks in approach.
-   - **Fix & Result:** Enforced reachable yaw floor `aim_yaw_tol = 0.032 rad` (`≥ TURN/2`), added C99 5 mm tube-free `micro_dock_c` (touch-up solved in **`0.06 ms / 60 nodes / 1.87 mm`**), and replaced the median with a 3-DOF Kalman goal filter + endpoint hysteresis → **`545f81b75788` dropped total steps `594 → 526` (`58` approach), `0` `CHECKIN-noplan`, and `48/48` (`100%`) Paired CRN**.
+**Failure 1: Attempt 1 (`4014f8c1b137`, 0/10), map corridor 0.40 m too short.**
+- **Cause.** During mapping, scrape detection used the full field of view (`nanmin(depth) < 0.11`). It fired whenever the robot drove past a parallel side wall, which clamped forward steps from 0.15 m to 0.055 m and shortened corridor c = 1 by one cell (0.40 m).
+- **Evidence.**
+  - The goal landed at [31, 20] (y = 6.20 m) instead of [33, 20] (y = 6.60 m).
+  - Trace, tick 104: `"loc": {"n": 176, "rms": 3.567, "rejected": true}` is the first of 65 rejected localizations.
+  - Tick 582: `"dg": 0.0116, "action": "CHECKIN-noplan"` with 0 photo frames.
+  - The Attempt 1 map was a pipeline build plus a manual `complete_map.py` pass. The fixed map was rebuilt by the pipeline alone.
+- **Fix.** Scrape detection now uses only the front cone (`depth[100:220] < 0.13`), plus DVO-SE2 VO. Coverage reached 98.9 %, and runs 2–7 on this challenge all scored 10.0/10 with 0 rejections.
 
 ---
 
-## Slide 7 — Code Map and Disclosure *(2 pts)*
+## Slide 6b — Failure Analysis (continued)
 
-### Code Map *(1 pt — every function verified against `source/gridnav/`)*
+![Failure analysis](assets/report_fig3_failure_analysis.png)
 
-| Function (from Slide 3) | File : function |
+*Left: scan-to-map RMS per tick. 2.5 triggers a lattice retry; 3.0 (or 1.6 with a 7 cm jump) rejects the fix; "no valid fit" ticks are clipped. Right: why heading tolerances below TURN/2 are unreachable.*
+
+**Failure 2: docking churn and CHECKIN-noplan (neon_v2/v3).**
+- **Cause.** Turns are quantized to 0.06 rad. With `aim_yaw_tol = 0.024 < TURN/2`, some goal headings could not be reached by any action sequence, so the 80k-node micro-planner timed out. A 7-frame median also cleared the plan on small shifts.
+- **Evidence.**
+  - `7146171f24c8` spent 138 approach ticks (96 photo frames).
+  - Stress case `sub_cm_touchup_9mm` timed out at 80,001 nodes.
+  - `517fb66faa10` and `2997400be86b` ended with CHECKIN-noplan.
+- **Fix.** A yaw floor of 0.032 rad (≥ TURN/2), C99 `micro_dock_c` (touch-up in 0.06 ms, 60 nodes), and a 3-DOF Kalman goal filter. Approach dropped to 58 ticks with 0 CHECKIN-noplan in 8/8 neon_v4 server runs.
+
+**Remaining limit (SPL margin).** On 31×31 neon_v4 used 653 and 701 steps, with 23 and 31 replans around unknown cells. The SPL 0.95 limit is 856 steps (reference 813/0.95), so 701 steps leaves 155 steps of headroom. TODO(final): report the Final Challenge's steps vs. reference.
+
+---
+
+## Slide 6c — All other server runs (practice challenges)
+
+| Challenge | Run ID | Profile | Score /10 | Steps | Distance (m) | Heading (deg) | SPL |
+|---|---|---|---:|---:|---:|---:|---:|
+| d86a8f47a756 (21×21) | e3a02bf34de4 | neon | 10.0 | 356 | 0.0098 | 0.25 | 1.000 |
+| d86a8f47a756 (21×21) | a197a556c54f | neon_v2 | 10.0 | 367 | 0.0142 | 0.89 | 1.000 |
+| d86a8f47a756 (21×21) | 37693b4dac54 | neon_v3 | 10.0 | 356 | 0.0061 | 1.20 | 1.000 |
+| d86a8f47a756 (21×21) | 9c99e8e0105f | neon_v4 | 10.0 | 324 | 0.0116 | 0.41 | 1.000 |
+| d86a8f47a756 (21×21) | 476a82f50386 | neon_v4 | 10.0 | 325 | 0.0066 | 2.39 | 1.000 |
+| 7334034f4eb3 (31×31) | c02d1accbd6f | neon | 10.0 | 606 | 0.0106 | 1.40 | 1.000 |
+| 7334034f4eb3 (31×31) | 15697bf2dbfd | neon_v2 | 10.0 | 664 | 0.0062 | 0.34 | 1.000 |
+| 7334034f4eb3 (31×31) | 4da99a7c55b8 | neon_v3 | 10.0 | 580 | 0.0080 | 1.05 | 1.000 |
+| 7334034f4eb3 (31×31) | a3cf645d48af | neon_v4 | 10.0 | 653 | 0.0067 | 0.20 | 1.000 |
+| 7334034f4eb3 (31×31) | ebb9c4ac3c6e | neon_v4 | 10.0 | 701 | 0.0065 | 1.12 | 1.000 |
+| fa948e96c322 (41×41) | 89ed4e0a4563 | neon | 10.0 | 490 | 0.0034 | 1.80 | 1.000 |
+| fa948e96c322 (41×41) | d65d7df415eb | neon_v2 | 10.0 | 471 | 0.0086 | 0.01 | 1.000 |
+| fa948e96c322 (41×41) | 92d2a707e4d4 | neon_v2 | 10.0 | 487 | 0.0036 | 2.11 | 1.000 |
+| fa948e96c322 (41×41) | 517fb66faa10 | neon_v3 | 10.0 | 445 | 0.0044 | 1.26 | 1.000 |
+| fa948e96c322 (41×41) | e7f01c018c69 | neon_v4 | 10.0 | 445 | 0.0107 | 1.13 | 1.000 |
+| fa948e96c322 (41×41) | 2cb27080c505 | neon_v4 | 10.0 | 424 | 0.0078 | 1.75 | 1.000 |
+
+Profiles of the 7 runs on `70594c50463a`, in order: neon (pre-fix), neon, neon_v2, neon_v2, neon_v3, neon_v4, neon_v4.
+Total: 23 server runs, 22 at 10.0/10, and neon_v4 8/8.
+
+---
+
+## Slide 7 — Code Map and Disclosure (2 pts)
+
+### Code map (1 pt)
+
+| Function | File : function |
 |---|---|
-| **1. Perception** | [`source/gridnav/observe.py : extract`](../source/gridnav/observe.py#L61-L103) (`sky_mask`, `floor_mask`) |
-| **2. Localization** | [`source/gridnav/track.py : Tracker.update`](../source/gridnav/track.py#L361-L425) (`_orient`, `field_residuals`) & [`source/gridnav/agent.py : GridNavAgent._localize`](../source/gridnav/agent.py#L495-L532) (`_global_recover`) |
-| **3. Environment representation** | [`source/gridnav/build_map.py : build`](../source/gridnav/build_map.py#L428-L537) (`track_traj`, `retrack`), [`source/gridnav/vo_v2.py : direct_se2_vo`](../source/gridnav/vo_v2.py#L300-L443), [`source/gridnav/pgo.py : optimize_se2`](../source/gridnav/pgo.py#L41-L194), & [`source/gridnav/agent.py : GridNavAgent._verify_walls`](../source/gridnav/agent.py#L616-L677) |
-| **4. Goal localization** | [`source/gridnav/target.py : localize_visual`](../source/gridnav/target.py#L146-L338) (`localize`, `range_profile`, `score_profile`) |
-| **5. Planning and control** | [`source/gridnav/planner.py : plan_route`](../source/gridnav/planner.py#L305-L482) & [`micro_dock`](../source/gridnav/planner.py#L485-L529) (backed by [`source/gridnav/astar_c.c : plan_route_c`](../source/gridnav/astar_c.c#L222), [`string_pull_c`](../source/gridnav/astar_c.c#L393), [`micro_dock_c`](../source/gridnav/astar_c.c#L436)) & [`source/gridnav/agent.py : GridNavAgent._replan`](../source/gridnav/agent.py#L940-L1032) |
-| **6. Check-in decision** | [`source/gridnav/agent.py : GridNavAgent.act`](../source/gridnav/agent.py#L1051-L1146) (`_servo_update`, `_goal_relative_dvo`, `_goal_relative`) |
+| Perception | [`source/gridnav/observe.py : extract`](../source/gridnav/observe.py#L61-L103) |
+| Localization | [`source/gridnav/track.py : Tracker.update`](../source/gridnav/track.py#L361-L425), called from [`source/gridnav/agent.py : GridNavAgent._localize`](../source/gridnav/agent.py#L630-L667) |
+| Environment representation | [`source/gridnav/build_map.py : build`](../source/gridnav/build_map.py#L428-L537) + [`source/gridnav/mapping.py : WallEvidence`](../source/gridnav/mapping.py#L22-L150) |
+| Goal localization | [`source/gridnav/target.py : localize_visual`](../source/gridnav/target.py#L146-L338) |
+| Planning and control | [`source/gridnav/planner.py : plan_route`](../source/gridnav/planner.py#L305-L482) (C99 core [`astar_c.c : plan_route_c`](../source/gridnav/astar_c.c#L222)) |
+| Check-in decision | [`source/gridnav/agent.py : GridNavAgent.act`](../source/gridnav/agent.py#L1194-L1309) (`_servo_update`) |
 
-### Disclosure *(1 pt — matches Slide 1, submitted code, and live run)*
+### Disclosure (1 pt)
 
-| Disclosure item | Answer |
+| Item | Answer |
 |---|---|
-| **Steps done by a person (goal, route, driving, check-in)** | `none` (all steps executed autonomously by `GridNavAgent`) |
-| **A person must be present during the run** | `no` |
-| **Weights or data outside the submitted zip** | `none` (no neural weights; `odom_c3.json`, `odom_c5.json`, `astar_c.c`, and `Makefile`—with pure-Python fallback—are all included in `source/gridnav/`; `gridnav-map.npz` is built solely from the challenge exploration data) |
-| **Files not submitted** | `none` *(entire `source/` directory including `source/gridnav/astar_c.c`, `odom_c3.json`, `odom_c5.json`, and `source/wall_localization.py` is packaged cleanly; `.env`, `data/`, `cache/`, and compiled `*.so` binaries are excluded via `.gitignore`)* |
+| Steps done by a person (goal, route, driving, check-in) | none. The operator only runs `make`, then `run_challenge.py --prepare-only`, then the approved `--online-approved` run from a local terminal. |
+| A person must be present during the run | no |
+| Weights or data outside the submitted zip | No learned weights. Course exploration recordings + `target.jpg` (downloaded through the SDK, not in the zip). `odom_c3.json`/`odom_c5.json` action priors were calibrated offline from local-simulator ground-truth poses (`vis_nav_sim` seeds 21–26); they are in the zip. |
+| Files not submitted | `data/`, `cache/` (rebuilt by `--prepare-only`), `libastar_c.so` (built by the root `Makefile`), `.env`, `vis_nav_player/scratch/odom_table.py` (odometry-prior generator) |
+
+TODO(final):
+- If the final run passes an explicit `--size N`, add "operator passes `--size N`" to the first row and to Slide 1.
+- If any manual map step is used, list it.

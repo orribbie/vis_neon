@@ -1,0 +1,302 @@
+{
+ "server_truth_at_580_cm": 4.092,
+ "rows": [
+  {
+   "tick": 544,
+   "neon_v4_used_cm": 24.165,
+   "dvo_tracker_seed_cm": 24.502,
+   "rootsift_cm": 24.16,
+   "dvo_restart_cm": 24.502,
+   "rmse_tracker": 0.387,
+   "rmse_restart": 0.3871
+  },
+  {
+   "tick": 545,
+   "neon_v4_used_cm": 21.894,
+   "dvo_tracker_seed_cm": 21.862,
+   "rootsift_cm": 21.56,
+   "dvo_restart_cm": 21.862,
+   "rmse_tracker": 0.381,
+   "rmse_restart": 0.381
+  },
+  {
+   "tick": 546,
+   "neon_v4_used_cm": 19.015,
+   "dvo_tracker_seed_cm": 18.981,
+   "rootsift_cm": 18.554,
+   "dvo_restart_cm": 18.981,
+   "rmse_tracker": 0.3755,
+   "rmse_restart": 0.3755
+  },
+  {
+   "tick": 547,
+   "neon_v4_used_cm": 16.231,
+   "dvo_tracker_seed_cm": 16.155,
+   "rootsift_cm": 15.873,
+   "dvo_restart_cm": 16.155,
+   "rmse_tracker": 0.3775,
+   "rmse_restart": 0.3778
+  },
+  {
+   "tick": 548,
+   "neon_v4_used_cm": 13.524,
+   "dvo_tracker_seed_cm": 13.415,
+   "rootsift_cm": 13.21,
+   "dvo_restart_cm": 13.417,
+   "rmse_tracker": 0.3596,
+   "rmse_restart": 0.3584
+  },
+  {
+   "tick": 549,
+   "neon_v4_used_cm": 11.266,
+   "dvo_tracker_seed_cm": 11.34,
+   "rootsift_cm": 11.076,
+   "dvo_restart_cm": 11.343,
+   "rmse_tracker": 0.3558,
+   "rmse_restart": 0.3576
+  },
+  {
+   "tick": 550,
+   "neon_v4_used_cm": 8.937,
+   "dvo_tracker_seed_cm": 8.762,
+   "rootsift_cm": 8.638,
+   "dvo_restart_cm": 8.764,
+   "rmse_tracker": 0.3517,
+   "rmse_restart": 0.3527
+  },
+  {
+   "tick": 551,
+   "neon_v4_used_cm": 6.811,
+   "dvo_tracker_seed_cm": 6.845,
+   "rootsift_cm": 6.641,
+   "dvo_restart_cm": 6.845,
+   "rmse_tracker": 0.3458,
+   "rmse_restart": 0.3456
+  },
+  {
+   "tick": 552,
+   "neon_v4_used_cm": 5.855,
+   "dvo_tracker_seed_cm": 5.724,
+   "rootsift_cm": 5.542,
+   "dvo_restart_cm": 5.728,
+   "rmse_tracker": 0.3543,
+   "rmse_restart": 0.3548
+  },
+  {
+   "tick": 553,
+   "neon_v4_used_cm": 6.254,
+   "dvo_tracker_seed_cm": 6.186,
+   "rootsift_cm": 5.975,
+   "dvo_restart_cm": 6.186,
+   "rmse_tracker": 0.352,
+   "rmse_restart": 0.3519
+  },
+  {
+   "tick": 554,
+   "neon_v4_used_cm": 7.75,
+   "dvo_tracker_seed_cm": 7.945,
+   "rootsift_cm": 7.518,
+   "dvo_restart_cm": 7.944,
+   "rmse_tracker": 0.3882,
+   "rmse_restart": 0.3882
+  },
+  {
+   "tick": 555,
+   "neon_v4_used_cm": 8.097,
+   "dvo_tracker_seed_cm": 8.133,
+   "rootsift_cm": 7.453,
+   "dvo_restart_cm": 8.134,
+   "rmse_tracker": 0.3905,
+   "rmse_restart": 0.3906
+  },
+  {
+   "tick": 556,
+   "neon_v4_used_cm": 8.068,
+   "dvo_tracker_seed_cm": 8.135,
+   "rootsift_cm": 7.519,
+   "dvo_restart_cm": 8.135,
+   "rmse_tracker": 0.3905,
+   "rmse_restart": 0.3905
+  },
+  {
+   "tick": 557,
+   "neon_v4_used_cm": 8.174,
+   "dvo_tracker_seed_cm": 8.12,
+   "rootsift_cm": 7.56,
+   "dvo_restart_cm": 8.12,
+   "rmse_tracker": 0.4099,
+   "rmse_restart": 0.4099
+  },
+  {
+   "tick": 558,
+   "neon_v4_used_cm": 8.157,
+   "dvo_tracker_seed_cm": 8.307,
+   "rootsift_cm": 7.57,
+   "dvo_restart_cm": 8.307,
+   "rmse_tracker": 0.399,
+   "rmse_restart": 0.3991
+  },
+  {
+   "tick": 559,
+   "neon_v4_used_cm": 8.226,
+   "dvo_tracker_seed_cm": 8.191,
+   "rootsift_cm": 7.578,
+   "dvo_restart_cm": 8.191,
+   "rmse_tracker": 0.4108,
+   "rmse_restart": 0.4108
+  },
+  {
+   "tick": 560,
+   "neon_v4_used_cm": 8.287,
+   "dvo_tracker_seed_cm": 8.09,
+   "rootsift_cm": 7.6,
+   "dvo_restart_cm": 8.091,
+   "rmse_tracker": 0.4221,
+   "rmse_restart": 0.4221
+  },
+  {
+   "tick": 561,
+   "neon_v4_used_cm": 10.803,
+   "dvo_tracker_seed_cm": 10.872,
+   "rootsift_cm": 10.474,
+   "dvo_restart_cm": 10.871,
+   "rmse_tracker": 0.4019,
+   "rmse_restart": 0.4019
+  },
+  {
+   "tick": 562,
+   "neon_v4_used_cm": 10.718,
+   "dvo_tracker_seed_cm": 10.671,
+   "rootsift_cm": null,
+   "dvo_restart_cm": null,
+   "rmse_tracker": 0.3867,
+   "rmse_restart": null
+  },
+  {
+   "tick": 563,
+   "neon_v4_used_cm": 10.691,
+   "dvo_tracker_seed_cm": 10.567,
+   "rootsift_cm": null,
+   "dvo_restart_cm": null,
+   "rmse_tracker": 0.3852,
+   "rmse_restart": null
+  },
+  {
+   "tick": 564,
+   "neon_v4_used_cm": 10.639,
+   "dvo_tracker_seed_cm": 11.531,
+   "rootsift_cm": null,
+   "dvo_restart_cm": null,
+   "rmse_tracker": 0.3871,
+   "rmse_restart": null
+  },
+  {
+   "tick": 569,
+   "neon_v4_used_cm": 6.224,
+   "dvo_tracker_seed_cm": 6.355,
+   "rootsift_cm": null,
+   "dvo_restart_cm": null,
+   "rmse_tracker": 0.3938,
+   "rmse_restart": null
+  },
+  {
+   "tick": 570,
+   "neon_v4_used_cm": 3.725,
+   "dvo_tracker_seed_cm": 4.014,
+   "rootsift_cm": null,
+   "dvo_restart_cm": null,
+   "rmse_tracker": 0.3915,
+   "rmse_restart": null
+  },
+  {
+   "tick": 571,
+   "neon_v4_used_cm": 3.814,
+   "dvo_tracker_seed_cm": 4.129,
+   "rootsift_cm": null,
+   "dvo_restart_cm": null,
+   "rmse_tracker": 0.3933,
+   "rmse_restart": null
+  },
+  {
+   "tick": 572,
+   "neon_v4_used_cm": 2.095,
+   "dvo_tracker_seed_cm": 3.276,
+   "rootsift_cm": null,
+   "dvo_restart_cm": null,
+   "rmse_tracker": 0.4034,
+   "rmse_restart": null
+  },
+  {
+   "tick": 573,
+   "neon_v4_used_cm": 4.491,
+   "dvo_tracker_seed_cm": 4.47,
+   "rootsift_cm": null,
+   "dvo_restart_cm": null,
+   "rmse_tracker": 0.4149,
+   "rmse_restart": null
+  },
+  {
+   "tick": 574,
+   "neon_v4_used_cm": 3.215,
+   "dvo_tracker_seed_cm": 3.293,
+   "rootsift_cm": null,
+   "dvo_restart_cm": null,
+   "rmse_tracker": 0.4245,
+   "rmse_restart": null
+  },
+  {
+   "tick": 575,
+   "neon_v4_used_cm": 5.544,
+   "dvo_tracker_seed_cm": 5.666,
+   "rootsift_cm": null,
+   "dvo_restart_cm": null,
+   "rmse_tracker": 0.4225,
+   "rmse_restart": null
+  },
+  {
+   "tick": 576,
+   "neon_v4_used_cm": 8.63,
+   "dvo_tracker_seed_cm": 8.752,
+   "rootsift_cm": null,
+   "dvo_restart_cm": null,
+   "rmse_tracker": 0.4187,
+   "rmse_restart": null
+  },
+  {
+   "tick": 577,
+   "neon_v4_used_cm": 5.394,
+   "dvo_tracker_seed_cm": 5.135,
+   "rootsift_cm": null,
+   "dvo_restart_cm": null,
+   "rmse_tracker": 0.4081,
+   "rmse_restart": null
+  },
+  {
+   "tick": 578,
+   "neon_v4_used_cm": 2.003,
+   "dvo_tracker_seed_cm": 1.542,
+   "rootsift_cm": 3.91,
+   "dvo_restart_cm": 3.756,
+   "rmse_tracker": 0.3903,
+   "rmse_restart": 0.3823
+  },
+  {
+   "tick": 579,
+   "neon_v4_used_cm": 2.003,
+   "dvo_tracker_seed_cm": 1.929,
+   "rootsift_cm": 1.109,
+   "dvo_restart_cm": 1.093,
+   "rmse_tracker": 0.3745,
+   "rmse_restart": 0.3281
+  },
+  {
+   "tick": 580,
+   "neon_v4_used_cm": 1.487,
+   "dvo_tracker_seed_cm": 1.469,
+   "rootsift_cm": 4.162,
+   "dvo_restart_cm": 3.961,
+   "rmse_tracker": 0.3918,
+   "rmse_restart": 0.3785
+  }
+ ]
+}

@@ -81,7 +81,8 @@ def run_rgb_episode(tex, size: int, seed: int, profile: str, motion_seed: int = 
     ref = int(sim.oracle_steps() if callable(sim.oracle_steps) else sim.oracle_steps)
     max_ticks = max(1500, 3 * int(p.get("ticks") or 600))
 
-    ag = GridNavAgent(mission, None, max_ticks=max_ticks, profile=profile, target_img=target_strip)
+    ag = GridNavAgent(mission, None, max_ticks=max_ticks, profile=profile, target_img=target_strip,
+                      ref_ticks=ref)
     ag.setup(SimpleNamespace(targets=t_bgr))
 
     lats = []

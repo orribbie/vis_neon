@@ -1,7 +1,7 @@
 """Exploration SLAM: track each recorded trajectory against the wall lattice (then the
-estimated map), accumulate wall evidence, and infer the 31-grid.
+estimated map), accumulate wall evidence, and infer the maze grid (size inferred by default).
 
-    python source/gridnav/build_map.py DATA_DIR OUT.npz [--passes 2]
+    python source/gridnav/build_map.py DATA_DIR OUT.npz [--passes 2] [--size auto|21..51]
 """
 from __future__ import annotations
 
@@ -478,6 +478,12 @@ def build(data_dir: Path, passes: int = 2, verbose=True, size: int = 31, clean: 
             cuts[t] = 0
             continue
         L = clean_prefix_len(scans[:L0], poses[:L0], qual[:L0], canvas, base_ev=ev)
+        L_loo = loo_slip_cut(ev, poses, scans, qual, L)
+        if L_loo is not None and L_loo < L:
+            if verbose:
+                print(f"pass 0 merge {t.name}: leave-one-out slip vs merged map -> cut {L} -> {L_loo}",
+                      flush=True)
+            L = L_loo
         cuts[t] = L
         _add_traj_ev(ev, scans, poses, qual, L)
         if verbose:
@@ -508,6 +514,18 @@ def build(data_dir: Path, passes: int = 2, verbose=True, size: int = 31, clean: 
             Lr = clean_prefix_len(scans_r, poses_r, qual_r, canvas, base_ev=ev_new)
             scans_b, poses_b, qual_b = best[t]
             Lb = clean_prefix_len(scans_b[:cuts[t]], poses_b[:cuts[t]], qual_b[:cuts[t]], canvas, base_ev=ev_new)
+            # ev_new does not contain t yet: cut either candidate at a leave-one-out slip
+            for tag_, L_, sc_, po_, qu_ in (("retrack", Lr, scans_r, poses_r, qual_r),
+                                            ("kept", Lb, scans_b, poses_b, qual_b)):
+                L_loo = loo_slip_cut(ev_new, po_, sc_, qu_, L_)
+                if L_loo is not None and L_loo < L_:
+                    if verbose:
+                        print(f"pass {ps} {t.name}: leave-one-out slip ({tag_}) -> cut {L_} -> {L_loo}",
+                              flush=True)
+                    if tag_ == "retrack":
+                        Lr = L_loo
+                    else:
+                        Lb = L_loo
             if Lr > Lb:
                 best[t] = retracked[t]
                 cuts[t] = Lr
@@ -548,6 +566,83 @@ def frame_agreement(occ_canvas, known_canvas, poses, scans, stride=10):
         m = (weight > 0) & np.isfinite(depth) & (depth < 2.0)
         out.append((i, float(np.mean(np.abs(depth[m] - d[m]) < 0.05 + 0.05 * d[m])) if m.sum() >= 20 else np.nan))
     return out
+
+
+def loo_agreement(base_ev: M.WallEvidence, poses, scans, qual, end: int, stride: int = 20,
+                  min_cols: int = 25, max_depth: float = 2.0, cull: float = 2.3):
+    """Leave-one-out frame agreement: [(frame, fraction)] of a trajectory's frames against a
+    map built WITHOUT that trajectory (base_ev = the other trajectories' evidence).
+
+    clean_prefix_len() scores frames against a map that already contains the candidate's own
+    evidence, so a trajectory that slipped by a whole 0.4 m lattice period largely agrees
+    with the walls it painted itself. Here only columns whose ray stays inside cells the
+    other trajectories observed count: the column is raycast twice, unknown cells as free and
+    as walls, and is informative only when both hit the same surface. A frame with fewer
+    than min_cols informative columns is NaN (no independent evidence there)."""
+    from gridnav import geometry as G
+    occ, known = base_ev.to_grid()
+    out = []
+    if int((known & (occ > 0.5)).sum()) < 50:
+        return out
+    occ_f = np.where(known, occ, 0.0)
+    occ_w = np.where(known, occ, 1.0)
+    boxes_f_all = G.wall_boxes(occ_f)
+    boxes_w_all = G.wall_boxes(occ_w)
+
+    def near(boxes, x, y):
+        if len(boxes) == 0:
+            return boxes
+        dx = np.maximum(np.maximum(boxes[:, 0] - x, 0.0), x - boxes[:, 2])
+        dy = np.maximum(np.maximum(boxes[:, 1] - y, 0.0), y - boxes[:, 3])
+        return boxes[(dx * dx + dy * dy) <= cull * cull]
+
+    for i in range(0, min(end, len(poses)), stride):
+        if qual[i] <= 0:
+            continue
+        x, y = float(poses[i][0]), float(poses[i][1])
+        depth, weight = scans[i][0].astype(float), scans[i][1].astype(float)
+        d_f, _ = G.raycast_boxes(near(boxes_f_all, x, y), poses[i])
+        d_w, _ = G.raycast_boxes(near(boxes_w_all, x, y), poses[i])
+        m = ((weight > 0) & np.isfinite(depth) & (depth < max_depth)
+             & (np.abs(d_f - d_w) < 0.01) & (d_f < max_depth + 0.3))
+        if m.sum() < min_cols:
+            out.append((i, np.nan))
+            continue
+        out.append((i, float(np.mean(np.abs(depth[m] - d_f[m]) < 0.05 + 0.05 * d_f[m]))))
+    return out
+
+
+def persistent_slip(agreement, bad: float = 0.7, window: int = 40, min_window: int = 12,
+                    frac: float = 0.6, margin: int = 60) -> int | None:
+    """Frame index of the first bad sample from which the disagreement persists: of the next
+    `window` informative samples (>= min_window of them), at least `frac` are below `bad`.
+    A lattice-period slip keeps disagreeing until the trajectory ends; a transient burst
+    (door frames, an error in the other map) recovers within a few hundred frames."""
+    vals = [(i, v) for i, v in agreement if np.isfinite(v)]
+    for k, (i, v) in enumerate(vals):
+        if v >= bad:
+            continue
+        win = vals[k:k + window]
+        if len(win) < min_window:
+            break
+        if sum(w < bad for _, w in win) >= frac * len(win):
+            return max(0, i - margin)
+    return None
+
+
+def loo_slip_cut(base_ev: M.WallEvidence | None, poses, scans, qual, end: int,
+                 stride: int = 20) -> int | None:
+    """First frame of a sustained disagreement with the other trajectories' map (see
+    loo_agreement and persistent_slip), or None if the trajectory never persistently
+    disagrees where the others observed. None also when base_ev is empty.
+    GRIDNAV_NO_LOO=1 disables the check (A/B comparisons against the pre-2026-12-09 builder)."""
+    if base_ev is None or end <= 0 or os.environ.get("GRIDNAV_NO_LOO") == "1":
+        return None
+    agr = loo_agreement(base_ev, poses, scans, qual, end, stride=stride)
+    if not agr:
+        return None
+    cut = persistent_slip(agr, margin=3 * stride)
+    return None if cut is None else int(cut)
 
 
 def first_slip(agreement, bad=0.7, window=5, need=3, margin=20):
@@ -614,8 +709,164 @@ def retrack(data_dir: Path, base_map: Path, verbose=True, size: int | None = Non
             "cuts": {t.name: c for t, c in cuts.items()}}
 
 
-def save(res, out: Path):
-    np.savez_compressed(out, occ=res["occ"], known=res["known"], hit=res["hit"], miss=res["miss"],
+AUTO_BUILD_SIZE = 51          # build canvas used when the maze size is inferred
+AUTO_SIZES = range(21, AUTO_BUILD_SIZE + 1, 2)
+AUTO_WALL_FRAC = 0.95
+
+
+def infer_size(occ_canvas, known_canvas, spawn_canvas=None, sizes=AUTO_SIZES,
+               thresh: float = AUTO_WALL_FRAC, max_size: int = AUTO_BUILD_SIZE):
+    """Infer the true odd maze size directly on the full build canvas.
+
+    For each candidate odd size s < max_size, runs M.crop_maze(..., size=s) to find the
+    best-fitting s x s window (r0, c0) on the canvas — avoiding the failure mode where an
+    oversized 51x51 crop snaps to the right/top outer wall of a smaller maze instead of
+    bottom/left. Picks the smallest s whose 4-side, top+right and bottom+left observed
+    borders are >= thresh wall (with >= max(8, 20%) of each half-border observed) and that
+    drops <= 2 known open corridor cells compared to the max_size crop.
+    Returns (size, (r0, c0), scores)."""
+    n = int(occ_canvas.shape[0])
+    max_size = min(int(max_size), n)
+    cand = np.ones((n, n), dtype=bool)
+    cand[1::2, 1::2] = False
+    open_kn = known_canvas & cand & (occ_canvas <= 0.5)
+    total_open = int(open_kn.sum())
+    _, _, (r_max, c_max) = M.crop_maze(occ_canvas, known_canvas, size=max_size,
+                                       spawn_canvas=spawn_canvas)
+    base_out = total_open - int(open_kn[r_max:r_max + max_size, c_max:c_max + max_size].sum())
+    scores = {}
+    for s in sizes:
+        if s >= max_size:
+            break
+        _, _, (r0, c0) = M.crop_maze(occ_canvas, known_canvas, size=s, spawn_canvas=spawn_canvas)
+        o_raw = occ_canvas[r0:r0 + s, c0:c0 + s]
+        k_raw = known_canvas[r0:r0 + s, c0:c0 + s]
+        c_raw = cand[r0:r0 + s, c0:c0 + s]
+        b4 = np.zeros((s, s), dtype=bool)
+        b4[0, :] = b4[-1, :] = b4[:, 0] = b4[:, -1] = True
+        b4 &= c_raw
+        bk = b4 & k_raw
+        n_kn = int(bk.sum())
+        n_wl = int((bk & (o_raw > 0.5)).sum())
+        tr = np.zeros((s, s), dtype=bool)
+        tr[-1, 1:] = True
+        tr[1:-1, -1] = True
+        tr &= c_raw
+        bl = np.zeros((s, s), dtype=bool)
+        bl[0, :-1] = True
+        bl[1:-1, 0] = True
+        bl &= c_raw
+        tr_kn = int((tr & k_raw).sum())
+        tr_wl = int((tr & k_raw & (o_raw > 0.5)).sum())
+        tr_tot = int(tr.sum())
+        bl_kn = int((bl & k_raw).sum())
+        bl_wl = int((bl & k_raw & (o_raw > 0.5)).sum())
+        bl_tot = int(bl.sum())
+        extra_out = (total_open - int(open_kn[r0:r0 + s, c0:c0 + s].sum())) - base_out
+        wf4 = n_wl / max(1, n_kn)
+        wf_tr = tr_wl / max(1, tr_kn)
+        wf_bl = bl_wl / max(1, bl_kn)
+        scores[int(s)] = {"wall_4side": round(float(wf4), 3),
+                          "tr": f"{tr_wl}/{tr_kn}", "bl": f"{bl_wl}/{bl_kn}",
+                          "extra_out": int(extra_out)}
+        if (extra_out <= 2 and wf4 >= thresh
+                and tr_kn >= max(8, tr_tot // 5) and wf_tr >= thresh
+                and bl_kn >= max(8, bl_tot // 5) and wf_bl >= thresh):
+            return int(s), (int(r0), int(c0)), scores
+    return int(max_size), (int(r_max), int(c_max)), scores
+
+
+def recrop(res: dict, size: int, offset: tuple[int, int] | None = None) -> dict:
+    """Re-crop a build result to size x size at offset (default: res['offset']), without
+    re-tracking anything."""
+    size = int(size)
+    r0, c0 = (int(v) for v in (offset if offset is not None else res["offset"]))
+    if size == int(res["occ"].shape[0]) and (r0, c0) == tuple(int(v) for v in res["offset"]):
+        return res
+    o = np.array(res["occ_canvas"][r0:r0 + size, c0:c0 + size], dtype=float, copy=True)
+    k = np.array(res["known_canvas"][r0:r0 + size, c0:c0 + size], dtype=bool, copy=True)
+    border = np.zeros((size, size), dtype=bool)
+    border[0, :] = border[-1, :] = border[:, 0] = border[:, -1] = True
+    o[border] = 1
+    k[border] = True
+    out = dict(res)
+    out.update(occ=o, known=k, offset=(r0, c0), maze_size=size)
+    return out
+
+
+def build_auto(data_dir: Path, passes: int = 2, verbose=True, clean: bool = True,
+               build_size: int = AUTO_BUILD_SIZE):
+    """build() at build_size, then infer the true maze size on the full canvas and crop."""
+    res = build(data_dir, passes=passes, verbose=verbose, size=build_size, clean=clean)
+    sc = res["spawn_canvas"]
+    s, off, scores = infer_size(res["occ_canvas"], res["known_canvas"], spawn_canvas=sc,
+                                max_size=build_size)
+    if verbose:
+        brief = {k: f"{v['wall_4side']:.2f}(TR={v['tr']},eo={v['extra_out']})"
+                 for k, v in scores.items()}
+        print(f"auto size: canvas evidence {brief} -> maze size {s}x{s} offset {off} "
+              f"spawn ({sc[0] - off[0]}, {sc[1] - off[1]})"
+              + ("" if s < build_size else " (no smaller outer wall found; using the build size)"),
+              flush=True)
+    out = recrop(res, s, offset=off)
+    out["size_scores"] = scores
+    out["build_size"] = int(build_size)
+    return out
+
+
+def preflight(data_dir: Path) -> dict:
+    """Check the downloaded exploration data before any (slow) build: a readable 4-view
+    target.jpg and, for every traj_* directory, a parseable data_info.json whose images exist.
+    Raises FileNotFoundError / ValueError with a readable message; returns a short summary."""
+    data_dir = Path(data_dir)
+    if not data_dir.is_dir():
+        raise FileNotFoundError(f"data directory {data_dir} does not exist (download the challenge's "
+                                "exploration data first)")
+    tj = data_dir / "target.jpg"
+    img = cv2.imread(str(tj)) if tj.exists() else None
+    if img is None:
+        raise FileNotFoundError(f"{tj} is missing or unreadable")
+    if img.ndim != 3 or img.shape[1] < 4 * 32 or img.shape[1] % 4:
+        raise ValueError(f"{tj} has shape {img.shape}; expected 4 side-by-side goal views")
+    dirs = sorted(p for p in data_dir.glob("traj_*") if p.is_dir())
+    if not dirs:
+        raise FileNotFoundError(f"no traj_* directories in {data_dir}")
+    trajs = {}
+    for t in dirs:
+        di = t / "data_info.json"
+        if not di.exists():
+            raise FileNotFoundError(f"{di} is missing (incomplete download?)")
+        try:
+            info = json.loads(di.read_text())
+        except Exception as e:
+            raise ValueError(f"{di} is not valid JSON: {e}") from e
+        if not isinstance(info, list) or not info:
+            raise ValueError(f"{di} has no frames")
+        missing = [e.get("image") for e in info if not (t / str(e.get("image"))).is_file()]
+        if missing:
+            raise FileNotFoundError(f"{t.name}: {len(missing)}/{len(info)} images missing "
+                                    f"(first: {missing[0]})")
+        trajs[t.name] = len(info)
+    return {"target_shape": list(img.shape), "trajs": trajs}
+
+
+def data_hashes(data_dir: Path) -> dict:
+    """sha256 of target.jpg and every trajectory's data_info.json (cache validity key)."""
+    import hashlib
+    data_dir = Path(data_dir)
+    files = [data_dir / "target.jpg"] + sorted(data_dir.glob("traj_*/data_info.json"))
+    return {str(p.relative_to(data_dir)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in files if p.exists()}
+
+
+def save(res, out: Path, build_key: dict | None = None):
+    """Write the map npz. With build_key, the key (JSON) is stored for cache validation."""
+    extra = {}
+    if build_key is not None:
+        extra["build_key"] = np.array(json.dumps(build_key, sort_keys=True))
+    if "size_scores" in res:
+        extra["size_scores"] = np.array(json.dumps(res["size_scores"], sort_keys=True))
+    np.savez_compressed(out, **extra, occ=res["occ"], known=res["known"], hit=res["hit"], miss=res["miss"],
                         offset=np.array(res["offset"]), occ_canvas=res["occ_canvas"],
                         known_canvas=res["known_canvas"],
                         maze_size=np.array(res.get("maze_size", res["occ"].shape[0])),
@@ -629,13 +880,19 @@ def main():
     ap.add_argument("data_dir", type=Path)
     ap.add_argument("out", type=Path)
     ap.add_argument("--passes", type=int, default=2)
-    ap.add_argument("--size", type=int, default=31)
+    ap.add_argument("--size", default="auto",
+                    help="maze grid size (odd, e.g. 21..51) or 'auto' (build at 51, infer; default)")
     ap.add_argument("--no-clean", action="store_true")
     ap.add_argument("--retrack", type=Path, metavar="BASE_MAP",
                     help="re-track all frames against this trusted gridnav-map.npz")
     a = ap.parse_args()
-    res = retrack(a.data_dir, a.retrack, size=a.size) if a.retrack else build(
-        a.data_dir, a.passes, size=a.size, clean=not a.no_clean)
+    size = None if str(a.size).lower() == "auto" else int(a.size)
+    if a.retrack:
+        res = retrack(a.data_dir, a.retrack, size=size)
+    else:
+        preflight(a.data_dir)
+        res = build(a.data_dir, a.passes, size=size, clean=not a.no_clean) if size else \
+            build_auto(a.data_dir, a.passes, clean=not a.no_clean)
     save(res, a.out)
     occ, known = res["occ"], res["known"]
     for r in range(occ.shape[0] - 1, -1, -1):

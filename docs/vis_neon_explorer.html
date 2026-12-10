@@ -222,7 +222,7 @@
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 overflow-x-auto">
           <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
             <h3 class="text-sm font-bold">Visual Odometry &amp; Pose-Graph SLAM Upgrades</h3>
-            <span class="text-xs font-mono text-[var(--success)]">vo_v2.py + pgo.py</span>
+            <span class="text-xs font-mono text-[var(--success)]">vo_v2.py (pgo.py: unused legacy)</span>
           </div>
           <table class="w-full text-xs text-left border-collapse">
             <thead>
@@ -242,7 +242,7 @@
             </tbody>
           </table>
           <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-xs space-y-1">
-            <div class="font-semibold text-[var(--foreground)]">GNC-DCS Sparse SE(2) Pose-Graph Optimizer (<code class="font-mono">pgo.py</code>)</div>
+            <div class="font-semibold text-[var(--foreground)]">GNC-DCS SE(2) Pose-Graph Optimizer (<code class="font-mono">pgo.py</code>) — legacy prototype, NOT used by any profile</div>
             <p class="text-[var(--muted-foreground)] m-0">
               Vectorized COO sparse Graduated Non-Convexity Dynamic Covariance Scaling solves a 300-pose slipped loop (<code class="font-mono">0.35 m + 0.18 rad</code> slip + 1 bogus outlier loop closure) in <strong>29.2 ms</strong>, slashing mean trajectory error from <strong>78.1 cm → 11.2 cm</strong> while annealing loop-closure weights to <code class="font-mono">[1.0, 1.0, 0.0]</code>.
             </p>
@@ -532,12 +532,12 @@ const STAGES = [
            <p class="text-[var(--muted-foreground)]">Verified over 100 real 51×51 frames: <code>O.extract</code> <strong>4.65 → 0.57 ms (8.2×)</strong>, <code>_orient</code> <strong>5.87 → 0.15 ms (40.3×)</strong>, total perception+EKF <strong>11.38 → 1.60 ms/tick</strong> with <code>0.00e+00</code> depth diff.</p>`
   },
   {
-    num: "02", short: "SLAM + DVO + PGO", title: "Stage 2: Front-Cone Scrape Gating, DVO-SE2 & GNC-DCS PGO", file: "build_map.py, vo_v2.py, pgo.py",
+    num: "02", short: "SLAM + DVO", title: "Stage 2: Front-Cone Scrape Gating & DVO-SE2", file: "build_map.py, vo_v2.py, mapping.py",
     labTitle: "Interactive Lab: Why Full-FOV Scrape Shortened 51×51 Corridor c=1",
     labSub: "Slide lateral corridor offset & front obstacle distance to compare Old (full FOV) vs Fixed (front cone [100:220]).",
     desc: `<p>Multi-pass lattice SLAM tracks exploration runs against the <code>0.40 m</code> wall lattice and a 1,000× accelerated bounding-box-sliced <code>MapField</code>.</p>
            <p><strong>51×51 Breakthrough:</strong> Restricting wall-scrape detection to the front cone <code>[100:220]</code> stopped false clamps while hugging parallel side walls, restoring exact corridor length (98.9% coverage).</p>
-           <p><strong>v3/v4 SLAM Upgrades:</strong> Wired 2-level Huber Gauss-Newton <strong>DVO-SE2</strong> (<code>vo_v2.py</code>: <strong>100% cov, 0% outliers, 0.56 cm, 5.8 ms</strong>, 2.1× faster tracking) and vectorized <strong>GNC-DCS Pose-Graph Optimization</strong> (<code>pgo.py</code>: 78.1 → 11.2 cm in 29.2 ms, bogus LC weight 0.0).</p>`
+           <p><strong>v3/v4 SLAM Upgrades:</strong> Wired 2-level Huber Gauss-Newton <strong>DVO-SE2</strong> (<code>vo_v2.py</code>: <strong>100% cov, 0% outliers, 0.56 cm, 5.8 ms</strong>, 2.1× faster tracking). (A GNC-DCS pose-graph prototype, <code>pgo.py</code>, exists but is unused legacy code: no profile calls it.)</p>`
   },
   {
     num: "03", short: "Joint Vis-Geo Goal", title: "Stage 3: Joint Geometric + Visual Target Localization", file: "target.py",
@@ -1792,29 +1792,27 @@ const ALGORITHMS = [
   },
   {
     id: 'slam', num: '04', cat: 'slam', badge: 'v1 → v3 SLAM', labIdx: 1,
-    title: 'Multi-Pass Lattice SLAM, Front-Cone Scrape Fix & GNC-DCS PGO',
-    short: 'Lattice SLAM + PGO',
-    file: 'build_map.py, pgo.py',
-    metric: '98.9% cov • 29.2 ms PGO',
+    title: 'Multi-Pass Lattice SLAM & Front-Cone Scrape Fix',
+    short: 'Lattice SLAM',
+    file: 'build_map.py, mapping.py',
+    metric: '98.9% cov',
     problem: 'Exploration datasets have up to 27,093 unposed frames (1 or 5 ticks/frame), wall-scrape spins (-0.16 rad on FORWARD), and slipped trajectory tails that would corrupt a naive occupancy map.',
-    intuition: 'Exploit the exact 0.40 m Manhattan corridor lattice for drift-free Pass 0 tracking, reject wall-scrape false positives using front-cone-only gating, trim slipped tails automatically via prefix-sum raycast agreement, and optimize loop closures with outlier-immune GNC-DCS pose graphs.',
+    intuition: 'Exploit the exact 0.40 m Manhattan corridor lattice for drift-free Pass 0 tracking, reject wall-scrape false positives using front-cone-only gating, trim slipped tails automatically via prefix-sum raycast agreement. (pgo.py GNC-DCS pose graph: unused legacy prototype.)',
     math: [
       'Front-cone scrape gate:  scrape = (min d[100:220] < 0.13 m) ∨ (med d[140:180] < 0.16 m) ∨ (|q| < 20)',
-      'Log-odds occupancy:  L(r,c) += log_hit(hits) − log_miss(ray_crossings),  occ = σ(L) > 0.5',
-      'GNC-DCS Pose Graph:  min Σ e_odomᵀ Ω e_odom + Σ s_ij · e_lcᵀ Ω_lc e_lc',
-      '  DCS weight:  s_ij = min(1,  2Φ / (Φ + ‖e_lc‖²_Ω)),   anneal Φ: 100 → 16 → 4 → 1'
+      'Log-odds occupancy:  L(r,c) += log_hit(hits) − log_miss(ray_crossings),  occ = σ(L) > 0.5'
     ],
     steps: [
       '1. Auto-detect capture interval (1 vs 5 ticks/frame) from 80th-percentile heading deltas on LEFT/RIGHT actions; load calibrated odom_c5.json prior + DVO-SE2 VO.',
       '2. Pass 0 tracks all trajectories in parallel against the 0.40 m lattice; chunked prefix-sum binary search (clean_prefix_len, 50× faster) cuts any slipped tail.',
       '3. _pairwise_disagree() builds the base map starting from mutually consistent trajectories first; Pass 1+ re-tracks every frame against MapField(..., lattice_fallback=True) (1,000× faster via per-segment bbox slicing).',
-      '4. pgo.py (vectorized COO sparse Gauss-Newton + GNC-DCS) closes large loops while automatically driving bogus outlier loop-closure weights to exactly 0.0.'
+      '4. (Legacy, unused) pgo.py GNC-DCS pose-graph prototype; not called by any profile.'
     ],
     guards: [
       '51×51 root-cause fix: full-FOV min_d < 0.11 falsely fired when hugging side walls (peripheral rays at ±55°), clamping forward motion to 0.055 m and shortening corridor c=1 by -0.40 m. Front-cone [100:220] restored 98.9% coverage with 0 unknown path cells.',
       'Quality gate (quality.py) blocks online sessions unless goal_cost ≤ 1.0, look-alike margin ≥ 2.5, and frame consistency median ≥ 0.95.'
     ],
-    impact: 'Clean MAP QUALITY PASS across all 4 mazes (88.8–100% coverage); GNC-DCS PGO cuts 300-pose slipped loop error 78.1 cm → 11.2 cm in 29.2 ms.',
+    impact: 'Clean MAP QUALITY PASS across all 4 mazes (88.8–100% coverage); pgo.py (GNC-DCS) is an unused legacy prototype.',
     flow: { row: 0, col: 1 }
   },
   {
@@ -1824,7 +1822,7 @@ const ALGORITHMS = [
     file: 'target.py',
     metric: '40–276 RootSIFT inl',
     problem: 'Depth-only 360° matching of target.jpg can tie between geometrically symmetric rooms/corridors and retains a 1–5 cm metric bias from the 0.048 m lower target camera.',
-    intuition: 'Combine coarse-to-fine 360° geometric raycast matching with offline RootSIFT visual verification against nearby tracked exploration keyframes from gridnav-map.npz — killing room-symmetry aliasing AND pre-calibrating the sub-cm goal pose before tick 0.',
+    intuition: 'Combine coarse-to-fine 360° geometric raycast matching with offline RootSIFT visual verification against nearby tracked exploration keyframes from gridnav-map.npz — guarding against room-symmetry aliasing (not yet exercised: no re-rank on the 4 grids) and refining the goal pose before tick 0.',
     math: [
       'Geometric cost at (x, y, θ):  C_geo = mean( min(|r_obs − prof(θ + β)| / σ, 4.0)² )',
       'Visual goal from exploration keyframe (m_x, m_y, m_θ) + view v match (r, f, Δψ):',

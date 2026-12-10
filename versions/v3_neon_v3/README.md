@@ -1,8 +1,8 @@
-# Version 3 — `neon_v3` (C99 Exact A\*, Cross-Height `DVO-SE2` & GNC-DCS PGO)
+# Version 3 — `neon_v3` (C99 Exact A\* & Cross-Height `DVO-SE2`)
 
-**Profile definition:** [`source/gridnav/agent.py#L92-L101`](../../source/gridnav/agent.py#L92-L101)
+**Profile definition:** [`source/gridnav/agent.py#L93-L102`](../../source/gridnav/agent.py#L93-L102)
 
-`neon_v3` delivered two major algorithmic leaps: compiling the continuous-action A\* planner and string-puller into **C99 (`35×` speedup)** so the planner runs **exact `eps=1.00` optimal search in ~35 ms**, and introducing **Cross-Height Direct SE(2) Photometric Odometry & Goal Servoing (`DVO-SE2`, `dz = +0.048 m`)** alongside **GNC-DCS SE(2) Pose-Graph Optimization** for offline mapping.
+`neon_v3` delivered two major algorithmic leaps: compiling the continuous-action A\* planner and string-puller into **C99 (`35×` speedup)** so the planner runs **exact `eps=1.00` optimal search in ~35 ms**, and introducing **Cross-Height Direct SE(2) Photometric Odometry & Goal Servoing (`DVO-SE2`, `dz = +0.048 m`)** for offline mapping VO and goal servoing.
 
 ---
 
@@ -11,13 +11,13 @@
 | Upgrade | Mechanism | Code Pointer |
 |---|---|---|
 | **C99 Exact Optimal A\* (`35×` faster)** | Native C99 `plan_route_c()` + `string_pull_c()` loaded via `ctypes`; allows `plan_eps=1.00` (provably optimal) and `replan_eps=1.08`, cutting `51×51` peak latency `1,551 ms → 209 ms` | [`astar_c.c : plan_route_c()`](../../source/gridnav/astar_c.c#L222), [`string_pull_c()`](../../source/gridnav/astar_c.c#L393), [`planner.py : plan_route()`](../../source/gridnav/planner.py#L305-L482) |
-| **Cross-Height `DVO-SE2` Servo & VO** | Direct Gauss-Newton photometric alignment over planar SE(2) wall depths. Solves 5-tick offline VO at **`100%` coverage / `0%` outliers / `0.56 cm` / `5.8 ms`** (vs ORB `8.5%` outliers) and warps live→target frames across the `dz = +0.048 m` camera height delta in `~4 ms` (`6×` faster than RootSIFT) | [`vo_v2.py : direct_se2_vo()`](../../source/gridnav/vo_v2.py#L300-L443), [`agent.py : _goal_relative_dvo()`](../../source/gridnav/agent.py#L307-L358) |
-| **GNC-DCS SE(2) Pose-Graph Optimizer** | Graduated Non-Convexity + Dynamic Covariance Scaling sparse SE(2) solver for robust loop-closure optimization | [`pgo.py : optimize_se2()`](../../source/gridnav/pgo.py#L41-L194) |
-| **Disabled `_ct_steer` + Early-Fork Wall Verify** | Removed cross-track chatter (`use_ct_steer=False`) in favor of sub-10 ms C99 local repairs; extended online wall verification range to `verify_range=1.85 m` so detours happen before entering dead ends | [`agent.py : _verify_walls()`](../../source/gridnav/agent.py#L616-L677) |
+| **Cross-Height `DVO-SE2` Servo & VO** | Direct Gauss-Newton photometric alignment over planar SE(2) wall depths. Solves 5-tick offline VO at **`100%` coverage / `0%` outliers / `0.56 cm` / `5.8 ms`** (vs ORB `8.5%` outliers) and warps live→target frames across the `dz = +0.048 m` camera height delta in `~4 ms` (`6×` faster than RootSIFT) | [`vo_v2.py : direct_se2_vo()`](../../source/gridnav/vo_v2.py#L300-L443), [`agent.py : _goal_relative_dvo()`](../../source/gridnav/agent.py#L435-L486) |
+| ~~GNC-DCS SE(2) Pose-Graph Optimizer~~ | *Legacy, unused:* `pgo.py : optimize_se2()` was prototyped but is never imported or called by any profile | — |
+| **Disabled `_ct_steer` + Early-Fork Wall Verify** | Removed cross-track chatter (`use_ct_steer=False`) in favor of sub-10 ms C99 local repairs; extended online wall verification range to `verify_range=1.85 m` so detours happen before entering dead ends | [`agent.py : _verify_walls()`](../../source/gridnav/agent.py#L751-L812) |
 
 ---
 
-## Profile Parameters ([`agent.py#L92-L101`](../../source/gridnav/agent.py#L92-L101))
+## Profile Parameters ([`agent.py#L93-L102`](../../source/gridnav/agent.py#L93-L102))
 
 ```python
 "neon_v3": dict(
@@ -58,5 +58,8 @@
 
 ```bash
 make   # Build source/gridnav/libastar_c.so
-python3 source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon_v3
+python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon_v3 --prepare-only   # offline (default); --size auto
+python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon_v3 --online-approved  # ONE counted attempt; explicit approval only
 ```
+
+Run `make` first. See the [main README](../../README.md#2-run-on-a-challenge) for data placement, `--size`, caching and the approval rule.

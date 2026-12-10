@@ -1,6 +1,6 @@
 # Version 1 — `neon` (Metric Lattice SLAM Baseline)
 
-**Profile definition:** [`source/gridnav/agent.py#L69-L74`](../../source/gridnav/agent.py#L69-L74)
+**Profile definition:** [`source/gridnav/agent.py#L70-L75`](../../source/gridnav/agent.py#L70-L75)
 
 `neon` (v1) established the core **`gridnav`** paradigm that replaced the course VLAD and sparse topological keyframe baselines with full metric geometry: monocular wall-edge-to-LiDAR perception, `0.40 m` lattice SLAM, raycast goal localization, weighted continuous-action A\*, and RootSIFT visual check-in servoing.
 
@@ -14,12 +14,12 @@
 | **Offline SLAM** | Multi-pass `0.40 m` lattice tracking + prefix-sum slip trimming + log-odds `WallEvidence` (`CELL=0.20 m`) | [`build_map.py : build()`](../../source/gridnav/build_map.py#L428-L537), [`mapping.py : WallEvidence`](../../source/gridnav/mapping.py#L22-L150) |
 | **Localization** | Scan-to-`MapField` (`1 cm` EDT/normals) Huber point-to-line Gauss-Newton EKF | [`track.py : Tracker.update()`](../../source/gridnav/track.py#L361-L425) |
 | **Goal Localization** | Coarse-to-fine 360° raycast depth matching against the 4 target photos (`nb=720→2880`) | [`target.py : localize()`](../../source/gridnav/target.py#L98-L139) |
-| **Planning & Control** | Weighted continuous-action A\* (`plan_eps=1.08`, `replan_eps=1.18`, `clearance=0.10 m`), bounded `+30`-tick `_local_repair()`, optimistic planning through weak walls (`LLR < 150`) with `_verify_walls()` | [`planner.py : plan_route()`](../../source/gridnav/planner.py#L305-L482), [`agent.py : _replan()`](../../source/gridnav/agent.py#L940-L1032) |
-| **Check-in Servo** | Wall-masked RootSIFT relative-pose matching (`wall_localization.py`) fused via 7-frame sliding median (`single_view_inliers=20`, `confirm_ticks=30`) | [`agent.py : _goal_relative()`](../../source/gridnav/agent.py#L360-L401), [`wall_localization.py : estimate_pose()`](../../source/wall_localization.py#L147-L224) |
+| **Planning & Control** | Weighted continuous-action A\* (`plan_eps=1.08`, `replan_eps=1.18`, `clearance=0.10 m`), bounded `+30`-tick `_local_repair()`, optimistic planning through weak walls (`LLR < 150`) with `_verify_walls()` | [`planner.py : plan_route()`](../../source/gridnav/planner.py#L305-L482), [`agent.py : _replan()`](../../source/gridnav/agent.py#L1075-L1167) |
+| **Check-in Servo** | Wall-masked RootSIFT relative-pose matching (`wall_localization.py`) fused via 7-frame sliding median (`single_view_inliers=20`, `confirm_ticks=30`) | [`agent.py : _goal_relative()`](../../source/gridnav/agent.py#L488-L529), [`wall_localization.py : estimate_pose()`](../../source/wall_localization.py#L147-L224) |
 
 ---
 
-## Profile Parameters ([`agent.py#L69-L74`](../../source/gridnav/agent.py#L69-L74))
+## Profile Parameters ([`agent.py#L70-L75`](../../source/gridnav/agent.py#L70-L75))
 
 ```python
 "neon": dict(
@@ -60,5 +60,8 @@
 ## How to Run
 
 ```bash
-python3 source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon
+python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon --prepare-only   # offline (default); --size auto
+python source/gridnav/run_challenge.py --challenge <CHALLENGE_ID> --profile neon --online-approved  # ONE counted attempt; explicit approval only
 ```
+
+Run `make` first. See the [main README](../../README.md#2-run-on-a-challenge) for data placement, `--size`, caching and the approval rule.

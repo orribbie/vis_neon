@@ -16,6 +16,7 @@ import argparse
 import math
 import sys
 import time
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -64,11 +65,19 @@ class PerturbedAgent(GridNavAgent):
         return {"rel": rel + self.rng_obs.normal(0, self.tier["photo_sig"]), "inliers": 90, "views": 2}
 
 
+TIER_OFFSET = {"T0": 0, "T1": 1, "T2": 2}
+
+
+def _tier_offset(tier_name: str) -> int:
+    return TIER_OFFSET.get(tier_name, zlib.crc32(tier_name.encode()) % 97)
+
+
 def run_episode(m: dict, ref: int, clear: PL.Clearance, profile: str, tier_name: str, seed: int):
     tier = TIERS[tier_name]
-    # Separate deterministic RNG streams for plant vs sensor so CRN stays aligned
-    rng_plant = np.random.default_rng(10000 + 100 * seed + hash(tier_name) % 97)
-    rng_obs = np.random.default_rng(50000 + 100 * seed + hash(tier_name) % 97)
+    # Separate deterministic RNG streams for plant vs sensor so CRN stays aligned across processes
+    toff = _tier_offset(tier_name)
+    rng_plant = np.random.default_rng(10000 + 100 * seed + toff)
+    rng_obs = np.random.default_rng(50000 + 100 * seed + toff)
     shift_ang = rng_plant.uniform(0, 2 * math.pi)
     true_goal = np.array(m["goal"], float) + np.array([
         tier["goal_shift"] * math.cos(shift_ang),
@@ -76,7 +85,7 @@ def run_episode(m: dict, ref: int, clear: PL.Clearance, profile: str, tier_name:
         0.0,
     ])
     max_ticks = max(2500, 3 * int(m["plan_ticks"] or 1000))
-    ag = PerturbedAgent(m, None, max_ticks=max_ticks, profile=profile)
+    ag = PerturbedAgent(m, None, max_ticks=max_ticks, profile=profile, ref_ticks=ref)
     ag.setup(None)
     ag.tier = tier
     ag.rng_obs = rng_obs
