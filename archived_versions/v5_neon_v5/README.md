@@ -2,24 +2,24 @@
 
 # Version 5 — `neon_v5` (Final Challenge Attempt #2)
 
-**Full source branch:** [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (commit [`5d7e781`](https://github.com/orribbie/vis_neon/commit/5d7e781988dc66481ac367afb60b8f5133e35c5b), branched from [`v4.0-neon-v4`](https://github.com/orribbie/vis_neon/tree/e1ffeb2) / `e1ffeb2`)  
+**Full source (tag):** [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (commit [`5d7e781`](https://github.com/orribbie/vis_neon/commit/5d7e781988dc66481ac367afb60b8f5133e35c5b), branched from [`v4.0-neon-v4`](https://github.com/orribbie/vis_neon/tree/e1ffeb2) / `e1ffeb2`)  
 **Profile definition on branch:** [`source/gridnav/agent.py#L124-L144`](https://github.com/orribbie/vis_neon/blob/5d7e781/source/gridnav/agent.py#L124-L144)
 
 `neon_v5` is the subpixel-edge and calibrated-DVO precision controller used for **Final Challenge Attempt #2** on `8869523a7415` (session `de7781b5b449`, 2026-12-09 21:35:34): **`10.0/10` (`SPL = 1.000`), `807` steps, `3.59 mm` (`0.00359 m`) arrival distance, `0.40°` heading** — an `11.4×` reduction in arrival error relative to Attempt #1 (`neon_v4`, `40.92 mm`).
 
 > [!IMPORTANT]
-> **Why `neon_v5` lives on branch `neon_v5-wip` rather than `main`:**  
-> To keep `main` strictly clean and runnable around the selected best controller (**`neon_v6`**, Attempt #3, `3.18 mm`) without mixing in the separate subpixel perception stack, the complete unmodified `neon_v5` implementation is preserved with full history on branch [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (`5d7e781`).
+> **Why `neon_v5` lives on tag `neon_v5-wip` rather than `main`:**  
+> To keep `main` strictly clean and runnable around the selected best controller (**`neon_v6`**, Attempt #3, `3.18 mm`) without mixing in the separate subpixel perception stack, the complete unmodified `neon_v5` implementation is preserved with full history as tag [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (`5d7e781`).
 
 > [!NOTE]
 > **Distinction from `neon_v5.5` (`opus_v8a`) on `main`:**  
 > `neon_v5` and `neon_v5.5` are **two separate code lineages** developed on 2026-12-09:
-> - **`neon_v5`** (branch `neon_v5-wip`, `5d7e781`) extends `neon_v4` with 50%-alpha subpixel wall edges (`extract_subpixel`), wall half-thickness / vertical edge tracking, `direct_se2_vo_v5`, zero-seed `pnp_se2_target`, and `3 mm` C99 micro-docking. It ran **Final Attempt #2** (`de7781b5b449`, `3.59 mm`) and one `41×41` live practice check (`39892da3affe`, `4.41 mm`).
+> - **`neon_v5`** (tag `neon_v5-wip`, `5d7e781`) extends `neon_v4` with 50%-alpha subpixel wall edges (`extract_subpixel`), wall half-thickness / vertical edge tracking, `direct_se2_vo_v5`, zero-seed `pnp_se2_target`, and `3 mm` C99 micro-docking. It ran **Final Attempt #2** (`de7781b5b449`, `3.59 mm`) and one `41×41` live practice check (`39892da3affe`, `4.41 mm`).
 > - **`neon_v5.5`** (on `main`, [`PROFILES["neon_v5.5"]`](../../source/gridnav/agent.py#L205-L207), dev alias [`opus_v8a`](../../source/gridnav/agent.py#L210)) is the dev ablation immediately preceding `neon_v6`. It keeps `neon_v4`'s integer-edge `extract()` and `direct_se2_vo()`, and adds RootSIFT-reseeded DVO (`reseed_dvo=True`) plus 3-stage in-place-turn `fine_dock` (`1.0 / 1.5 / 2.5 mm`) **without** 4-photo calibration, corrective steps, or `neon_v5`'s subpixel code (`0.81 / 1.02 mm` on `41×41` and `0.89 mm` on `51×51` practice runs; `2.01 mm` median in the 27-run local paired test).
 
 ---
 
-## Key Changes Over `v4` (`neon_v4`) on Branch `neon_v5-wip` (`5d7e781`)
+## Key Changes Over `v4` (`neon_v4`) on Tag `neon_v5-wip` (`5d7e781`)
 
 `git show 5d7e781 --stat` relative to `e1ffeb2`: **`12 files changed, 2040 insertions(+), 82 deletions(-)`** — 6 source files under `source/gridnav/` (`agent.py` +406/-, `vo_v2.py` +545, `observe.py` +137, `track.py` +90/-, `run_challenge.py` +98/-, `make_run_video.py` +846) plus the earlier `FINAL_REPORT_8869523a7415.pdf` draft, three `docs/assets/final_8869523a7415_fig*.png` figures, and the course template/grading reference files.
 

@@ -3,15 +3,15 @@
 # Version Evolution (`v1 → v6`)
 
 Repository: [`https://github.com/orribbie/vis_neon`](https://github.com/orribbie/vis_neon).  
-Versions **`v1`–`v4`**, **`neon_v5.5`** (`opus_v8a`), and **`neon_v6`** (`opus_v8`), along with intermediate ablation profiles (`v1`, `v1p`, `v1t`, `v2`, `opus_v5`, `opus_v6`, `opus_v7`), share the modular package [`source/gridnav/`](../source/gridnav/) on `main` and are selectable via `--profile <neon|neon_v2|neon_v3|neon_v4|neon_v5.5|neon_v6>` in [`PROFILES` (`source/gridnav/agent.py#L44-L210`)](../source/gridnav/agent.py#L44-L210). The separate subpixel **`neon_v5`** controller used for Final Attempt #2 is preserved on branch [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (`5d7e781`) and documented in [`archived_versions/v5_neon_v5/README.md`](../archived_versions/v5_neon_v5/README.md).
+Versions **`v1`–`v4`**, **`neon_v5.5`** (`opus_v8a`), and **`neon_v6`** (`opus_v8`), along with intermediate ablation profiles (`v1`, `v1p`, `v1t`, `v2`, `opus_v5`, `opus_v6`, `opus_v7`), share the modular package [`source/gridnav/`](../source/gridnav/) on `main` and are selectable via `--profile <neon|neon_v2|neon_v3|neon_v4|neon_v5.5|neon_v6>` in [`PROFILES` (`source/gridnav/agent.py#L44-L210`)](../source/gridnav/agent.py#L44-L210). The separate subpixel **`neon_v5`** controller used for Final Attempt #2 is preserved as tag [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (`5d7e781`) and documented in [`archived_versions/v5_neon_v5/README.md`](../archived_versions/v5_neon_v5/README.md).
 
 ## Final Challenge `8869523a7415` — Three-Attempt Nomenclature (`41×41`)
 
 | Attempt | Report Name | Session ID | Code Location | Score | SPL | Steps | Distance | Heading | Notes |
 |---|---|---|---|---:|---:|---:|---:|---:|---|
 | **#1** | `neon_v4` | `ebd92e8dfadf` | `main` ([`v4_neon_v4`](../archived_versions/v4_neon_v4/README.md)) | `10.0/10` | `1.000` | `580` | `40.92 mm` | `1.20°` | DVO corridor local minimum |
-| **#2** | `neon_v5` | `de7781b5b449` | Branch [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) ([`v5_neon_v5`](../archived_versions/v5_neon_v5/README.md)) | `10.0/10` | `1.000` | `807` | `3.59 mm` | `0.40°` | Subpixel edges + `direct_se2_vo_v5` + `pnp_se2_target` |
-| **#3\*** | **`neon_v6`** | **`30f7986ee19c*`** | `main` ([`README.md`](../README.md)) | **`10.0/10`** | **`1.000`** | **`698`** | **`3.18 mm`** | `1.34°` | Selected best · dev alias `opus_v8` · `9.15 s` think · Rank `#6/20` |
+| **#2** | `neon_v5` | `de7781b5b449` | Tag [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) ([`v5_neon_v5`](../archived_versions/v5_neon_v5/README.md)) | `10.0/10` | `1.000` | `807` | `3.59 mm` | `0.40°` | Subpixel edges + `direct_se2_vo_v5` + `pnp_se2_target` |
+| **#3\*** | **`neon_v6`** | **`30f7986ee19c*`** | `main` ([`README.md`](../README.md)) | **`10.0/10`** | **`1.000`** | **`698`** | **`3.18 mm`** | `1.34°` | Selected best · dev alias `opus_v8` · `9.15 s` think |
 
 ![Distinct Approaches, 5-Tick VO Paradigms, and Live 51x51 Evolution](assets/report_fig2_approaches_and_evolution.png)
 
@@ -67,9 +67,9 @@ Versions **`v1`–`v4`**, **`neon_v5.5`** (`opus_v8a`), and **`neon_v6`** (`opus
 
 ---
 
-## `neon_v5` — Final Attempt #2 (2026-12-09, branch `neon_v5-wip`)
+## `neon_v5` — Final Attempt #2 (2026-12-09, tag `neon_v5-wip`)
 
-Full write-up: [`archived_versions/v5_neon_v5/README.md`](../archived_versions/v5_neon_v5/README.md) · Source branch: [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (commit `5d7e781`, branched from `e1ffeb2`).
+Full write-up: [`archived_versions/v5_neon_v5/README.md`](../archived_versions/v5_neon_v5/README.md) · Source tag: [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (commit `5d7e781`, branched from `e1ffeb2`).
 
 Developed independently of `neon_v5.5`/`neon_v6` after Final Attempt #1 (`40.92 mm`), `neon_v5` replaces integer wall-edge extraction and unbucketed `direct_se2_vo` with:
 - 50%-alpha subpixel wall edges (`observe.py : extract_subpixel()`, exact `dz = 0.050 m`),
@@ -78,7 +78,7 @@ Developed independently of `neon_v5.5`/`neon_v6` after Final Attempt #1 (`40.92 
 - zero-seed planar SE(2) RootSIFT PnP (`vo_v2.py : pnp_se2_target`) for recovery and pre-`CHECKIN` cross-check,
 - view-switch Kalman reset, cone-gated tiered relaxation (`5.5 → 10 → 18 mm`, `spl_guard_ticks = 40`), and `3 mm` C99 micro-docking.
 
-Server: `41×41` practice dev check `39892da3affe` **`4.41 mm`** (`456` steps, `0.75°`, `3.89 s` think); Final Attempt #2 `de7781b5b449` **`3.59 mm`** (`807` steps, `0.40°`, server record only). Kept on branch `neon_v5-wip` so `main` stays strictly on the selected `neon_v6` engine.
+Server: `41×41` practice dev check `39892da3affe` **`4.41 mm`** (`456` steps, `0.75°`, `3.89 s` think); Final Attempt #2 `de7781b5b449` **`3.59 mm`** (`807` steps, `0.40°`, server record only). Kept as tag `neon_v5-wip` so `main` stays strictly on the selected `neon_v6` engine.
 
 ---
 
@@ -96,4 +96,4 @@ Both are **distinct from `neon_v5` above**: they keep `neon_v4`'s integer-edge m
 
 Tried and dropped (local medians): fixed 5 mm target without stages (one bad tail), choosing moves by predicted outcome (2.15 mm), stricter fine-docking entry/exit 8/12 mm (2.64 mm), calibration without a tick budget (2.35 mm), a last-resort check-in at 97% of the reference (checked in 2–4 cm off where the map's reference was too short).
 
-Server: `neon_v5.5` (`opus_v8a`, no calibration) 0.81 / 1.02 mm (41×41), 0.89 mm (51×51); `neon_v6` (`opus_v8`, selected final pipeline) 4.32 mm (21×21), 1.69 mm (31×31), 0.87 / 0.72 mm (41×41), 0.44 mm (51×51), and Final Attempt #3 `30f7986ee19c*` **3.18 mm** (`0.003185 m`, `698` steps, `1.34°`, `9.15 s` think, Rank `#6/20`). On 21×21, 31×31, and Final Attempt #3 the route left fewer than `220` ticks before the relax point, so the calibration spin was skipped.
+Server: `neon_v5.5` (`opus_v8a`, no calibration) 0.81 / 1.02 mm (41×41), 0.89 mm (51×51); `neon_v6` (`opus_v8`, selected final pipeline) 4.32 mm (21×21), 1.69 mm (31×31), 0.87 / 0.72 mm (41×41), 0.44 mm (51×51), and Final Attempt #3 `30f7986ee19c*` **3.18 mm** (`0.003185 m`, `698` steps, `1.34°`, `9.15 s` think). On 21×21, 31×31, and Final Attempt #3 the route left fewer than `220` ticks before the relax point, so the calibration spin was skipped.

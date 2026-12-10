@@ -28,7 +28,7 @@ All `main` profiles live cleanly side by side in [`PROFILES`](../source/gridnav/
 - **`"neon_v2"` (v2):** [`source/gridnav/agent.py#L80-L89`](../source/gridnav/agent.py#L80-L89) → [`archived_versions/v2_neon_v2/README.md`](../archived_versions/v2_neon_v2/README.md)
 - **`"neon_v3"` (v3):** [`source/gridnav/agent.py#L93-L102`](../source/gridnav/agent.py#L93-L102) → [`archived_versions/v3_neon_v3/README.md`](../archived_versions/v3_neon_v3/README.md)
 - **`"neon_v4"` (v4, Final Attempt #1):** [`source/gridnav/agent.py#L107-L119`](../source/gridnav/agent.py#L107-L119) → [`archived_versions/v4_neon_v4/README.md`](../archived_versions/v4_neon_v4/README.md)
-- **`"neon_v5"` (Final Attempt #2, separate branch):** branch [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (`5d7e781`) → [`archived_versions/v5_neon_v5/README.md`](../archived_versions/v5_neon_v5/README.md)
+- **`"neon_v5"` (Final Attempt #2, kept as a tag):** tag [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip) (`5d7e781`) → [`archived_versions/v5_neon_v5/README.md`](../archived_versions/v5_neon_v5/README.md)
 - **`"opus_v5"` (dev ablation — in-place confirm moves + SPL guard):** [`source/gridnav/agent.py#L136-L138`](../source/gridnav/agent.py#L136-L138)
 - **`"opus_v6"` (dev ablation — lattice goal-photo tour on wrong maps):** [`source/gridnav/agent.py#L153`](../source/gridnav/agent.py#L153)
 - **`"opus_v7"` (dev ablation — DVO + RootSIFT consensus & stepped tolerances):** [`source/gridnav/agent.py#L172-L176`](../source/gridnav/agent.py#L172-L176)

@@ -7,7 +7,7 @@
 These intermediate profiles trace the step-by-step ablation bridge from **`neon_v4`** (Final Attempt #1, `40.92 mm`) to **`neon_v6`** (Final Attempt #3, `3.18 mm`). All of them preserve `neon_v4`'s integer-edge perception (`observe.py`), offline lattice SLAM map, goal localization, C99 ESDF planner, and EKF tracker unchanged — modifying only arrival verification and fine docking.
 
 > [!NOTE]
-> **`neon_v5.5` is separate from `neon_v5`:** Final Attempt #2 (`de7781b5b449`, `3.59 mm`) ran **`neon_v5`** on a separate subpixel branch ([`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip), summary in [`../v5_neon_v5/README.md`](../v5_neon_v5/README.md)). `neon_v5.5` (developed as `opus_v8a`) shares zero subpixel code with `neon_v5`.
+> **`neon_v5.5` is separate from `neon_v5`:** Final Attempt #2 (`de7781b5b449`, `3.59 mm`) ran **`neon_v5`** on a separate subpixel code line (tag [`neon_v5-wip`](https://github.com/orribbie/vis_neon/tree/neon_v5-wip), summary in [`../v5_neon_v5/README.md`](../v5_neon_v5/README.md)). `neon_v5.5` (developed as `opus_v8a`) shares zero subpixel code with `neon_v5`.
 
 ## Ablation Ladder (27 Paired Local Unseen `41×41` Runs)
 
