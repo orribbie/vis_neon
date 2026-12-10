@@ -267,3 +267,34 @@ ax.text(0.7, 0.6, "new in neon_v6 (this report)", fontsize=11, color=INK, va="ce
 ax.add_patch(FancyBboxPatch((0.25, 0.05), 0.35, 0.3, boxstyle="round,pad=0.01", fc="#f3f3f3", ec="#c4c4c4", lw=1.4))
 ax.text(0.7, 0.2, "inherited from neon_v4", fontsize=11, color=INK, va="center")
 save(fig, "fig_flow_neon_v6.png")
+
+# 10. slide 4 versions: the map with route and path, and the docking path, as separate figures -------
+fig, ax = plt.subplots(figsize=(7.2, 4.6))
+ax.imshow(np.where(occ, 0.15, 1.0), cmap="gray", vmin=0, vmax=1, origin="lower",
+          extent=(-0.1, (n - 1) * 0.2 + 0.1, -0.1, (n - 1) * 0.2 + 0.1), interpolation="nearest")
+ax.plot(P[:, 0], P[:, 1], color="#8f8f8f", lw=2.2, ls=(0, (2, 1.5)), label="planned route (567 ticks)")
+ax.plot(D[:, 0], D[:, 1], color=C["neon_v6"], lw=2.2, label="driven path, attempt #3 (698 ticks)")
+ax.scatter([a3["start"][0]], [a3["start"][1]], s=90, color=INK, zorder=5)
+ax.scatter([a3["goal"][0]], [a3["goal"][1]], s=140, facecolor="white", edgecolor=C["neon_v6"], linewidth=2.5, zorder=6)
+ax.text(a3["start"][0] + 0.15, a3["start"][1] - 0.35, "start", fontsize=12, color=INK, bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"))
+ax.text(a3["goal"][0] - 1.0, a3["goal"][1] + 0.25, "goal", fontsize=12, color=INK, bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"))
+ax.set_xticks([]); ax.set_yticks([]); ax.grid(False)
+for s in ax.spines.values():
+    s.set_visible(False)
+ax.legend(loc="center left", bbox_to_anchor=(1.01, 0.5), frameon=False, fontsize=11)
+save(fig, "fig_map_route.png")
+
+fig, ax2 = plt.subplots(figsize=(7.2, 4.6))
+gx, gy, gth = a3["goal_final"]
+c, s_ = math.cos(gth), math.sin(gth)
+last = D[a3["first_photo_tick"]:]
+rel = np.stack([(last[:, 0] - gx) * c + (last[:, 1] - gy) * s_, -(last[:, 0] - gx) * s_ + (last[:, 1] - gy) * c], 1) * 1000
+k0 = a3["fine_start_tick"] - a3["first_photo_tick"]
+ax2.plot(rel[:k0 + 1, 0], rel[:k0 + 1, 1], color="#b8b8b8", lw=1.6, label=f"photo approach, ticks {a3['first_photo_tick']}-{a3['fine_start_tick']}")
+ax2.plot(rel[k0:, 0], rel[k0:, 1], color=C["neon_v6"], lw=1.8, marker="o", ms=3.5, label=f"fine docking, ticks {a3['fine_start_tick']}-{a3['checkin_tick']}")
+ax2.scatter([rel[-1, 0]], [rel[-1, 1]], s=120, facecolor="white", edgecolor=C["neon_v6"], linewidth=2.2, zorder=6, label="check-in")
+ax2.scatter([0], [0], marker="+", s=220, color=INK, zorder=5, linewidth=2, label="photo-corrected goal")
+ax2.set_xlim(-60, 60); ax2.set_ylim(-45, 45); ax2.set_aspect("equal")
+ax2.set_xlabel("along the goal heading (mm)"); ax2.set_ylabel("to the goal's left (mm)")
+ax2.legend(loc="center left", bbox_to_anchor=(1.01, 0.5), frameon=False, fontsize=10.5)
+save(fig, "fig_dock_path.png")
